@@ -15,6 +15,9 @@ const FIELD_LABELS = Object.fromEntries(MEDICINE_FIELDS)
 
 function apiErrorMessage(error) {
   const status = error?.response?.status
+  const code = error?.response?.data?.detail?.code
+  if (code === 'NOT_A_PRESCRIPTION') return 'আপলোড করা ছবিটি প্রেসক্রিপশন নয়। অনুগ্রহ করে প্রেসক্রিপশনের ছবি দিন।'
+  if (code === 'UNREADABLE_PRESCRIPTION') return 'প্রেসক্রিপশনের লেখাটি স্পষ্টভাবে পড়া যাচ্ছে না। অনুগ্রহ করে আরও পরিষ্কার ছবি আপলোড করুন।'
   if (status === 401) return 'আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার লগইন করে চেষ্টা করুন।'
   if (status === 422) return 'তথ্য সম্পূর্ণ নয় বা নিশ্চিত করা হয়নি। তথ্য দেখে আবার চেষ্টা করুন।'
   if (status === 413) return 'ছবির আকার ১০ মেগাবাইটের বেশি। ছোট ছবি নির্বাচন করুন।'
@@ -169,10 +172,11 @@ function PrescriptionExplanation() {
           <label className="mt-5 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-teal-300 bg-teal-50 p-5 text-center hover:bg-teal-100">
             <UploadCloud size={30} className="text-teal-700" />
             <span className="mt-2 font-semibold text-teal-900">ছবি নির্বাচন করুন</span>
-            <input className="sr-only" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event) => chooseFile(event.target.files?.[0])} />
+            <input className="sr-only" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = '' }} />
           </label>
-          {preview && <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          {preview && <div className="mt-5 flex flex-wrap items-center gap-3">
             <div className="flex min-w-0 items-center gap-3 rounded-lg bg-slate-50 p-3"><img src={preview} alt="নির্বাচিত প্রেসক্রিপশন" className="h-20 w-20 rounded-md object-cover" /><div className="min-w-0"><p className="truncate font-medium">{file?.name}</p><p className="text-sm text-slate-500">{(file.size / (1024 * 1024)).toFixed(2)} MB</p></div></div>
+            <button type="button" onClick={reset} disabled={Boolean(busy)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Trash2 size={18} /> ছবি সরান</button>
             <button type="button" onClick={upload} disabled={Boolean(busy)} className={buttonClass}>{busy === 'upload' ? <><LoaderCircle className="animate-spin" size={19} /> লেখা পড়া হচ্ছে…</> : <><FileImage size={19} /> প্রেসক্রিপশন আপলোড করুন</>}</button>
           </div>}
         </section>}

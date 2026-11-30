@@ -39,12 +39,12 @@ const AdminSidebar = () => {
   ];
 
   return (
-    <aside className="w-64 min-h-screen bg-slate-900 text-white flex flex-col">
-      <div className="p-6 border-b border-slate-700">
-        <div className="flex items-center gap-3">
+    <aside className="flex min-h-screen w-16 shrink-0 flex-col bg-slate-900 text-white sm:w-64">
+      <div className="border-b border-slate-700 p-3 sm:p-6">
+        <div className="flex items-center justify-center gap-3 sm:justify-start">
           <HeartPulse size={30} className="text-emerald-400" />
 
-          <div>
+          <div className="hidden sm:block">
             <h2 className="text-xl font-bold">CareGuide</h2>
             <p className="text-sm text-slate-400 mt-1">
               প্রশাসন বিভাগ
@@ -53,7 +53,7 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav className="flex-1 space-y-2 p-2 sm:p-4">
         {menuItems.map((item) => {
           const Icon = item.icon;
 
@@ -62,8 +62,10 @@ const AdminSidebar = () => {
               key={item.path}
               to={item.path}
               end={item.path === "/admin"}
+              title={item.name}
+              aria-label={item.name}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-lg transition ${
+                `flex items-center justify-center gap-3 rounded-lg px-2 py-3 transition sm:justify-start sm:px-4 ${
                   isActive
                     ? "bg-emerald-600 text-white"
                     : "text-slate-300 hover:bg-slate-800"
@@ -71,7 +73,7 @@ const AdminSidebar = () => {
               }
             >
               <Icon size={20} />
-              <span className="text-sm font-medium">
+              <span className="hidden text-sm font-medium sm:inline">
                 {item.name}
               </span>
             </NavLink>
@@ -79,21 +81,25 @@ const AdminSidebar = () => {
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-700 space-y-2">
+      <div className="space-y-2 border-t border-slate-700 p-2 sm:p-4">
         <NavLink
           to="/dashboard"
-          className="flex items-center gap-3 px-4 py-3 text-slate-300 hover:bg-slate-800 rounded-lg transition"
+          title="ব্যবহারকারী ড্যাশবোর্ড"
+          aria-label="ব্যবহারকারী ড্যাশবোর্ড"
+          className="flex items-center justify-center gap-3 rounded-lg px-2 py-3 text-slate-300 transition hover:bg-slate-800 sm:justify-start sm:px-4"
         >
           <Home size={20} />
-          <span className="text-sm">ব্যবহারকারী ড্যাশবোর্ড</span>
+          <span className="hidden text-sm sm:inline">ব্যবহারকারী ড্যাশবোর্ড</span>
         </NavLink>
 
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-4 py-3 text-red-300 hover:bg-slate-800 rounded-lg transition"
+          title="লগ আউট"
+          aria-label="লগ আউট"
+          className="flex w-full items-center justify-center gap-3 rounded-lg px-2 py-3 text-red-300 transition hover:bg-slate-800 sm:justify-start sm:px-4"
         >
           <LogOut size={20} />
-          <span className="text-sm">লগ আউট</span>
+          <span className="hidden text-sm sm:inline">লগ আউট</span>
         </button>
       </div>
     </aside>
