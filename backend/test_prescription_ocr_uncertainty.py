@@ -46,10 +46,20 @@ class PrescriptionOCRUncertaintyTests(unittest.TestCase):
             }]
         }
 
-        with patch("prescription_service.requests.post", return_value=response) as post:
+        classification_response = Mock()
+        classification_response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": json.dumps({
+                "classification": "prescription",
+                "readable": True,
+            })}]}}]
+        }
+        with patch(
+            "prescription_service.requests.post",
+            side_effect=[classification_response, response],
+        ) as post:
             result = extract_prescription_ocr(self.image_bytes, "mock-prescription.png")
 
-        post.assert_called_once()
+        self.assertEqual(post.call_count, 2)
         return result
 
     def assert_uncertain_value_is_cleared(self, field, guessed_value):
@@ -147,6 +157,31 @@ class PrescriptionOCRUncertaintyTests(unittest.TestCase):
 
         self.assertEqual(result.medicine_name, "Cotton Bud")
 
+    def test_hindi_ocr_response_is_removed_and_marked_uncertain(self):
+        hindi_text = "दवा खाने के बाद"
+        medicine = {
+            "medicine_name": "Napa",
+            "strength": "500 mg",
+            "instructions": hindi_text,
+            "duration": "5 दिन",
+            "uncertain_fields": [],
+        }
+
+        result = self.extract_with_mocked_gemini(
+            medicine,
+            prescription_text=f"Napa 500 mg {hindi_text}",
+            unreadable_text=[hindi_text],
+        )
+
+        self.assertIsNone(result.medicines[0].instructions)
+        self.assertIsNone(result.medicines[0].duration)
+        self.assertIn("instructions", result.medicines[0].uncertain_fields)
+        self.assertIn("duration", result.medicines[0].uncertain_fields)
+        self.assertEqual(result.prescription_text, "")
+        self.assertIn("prescription_text", result.uncertain_fields)
+        self.assertNotIn(hindi_text, result.unreadable_text)
+        self.assertTrue(all("द" not in value for value in result.unreadable_text))
+
     def test_prompt_requires_verbatim_mixed_language_extraction(self):
         response = Mock()
         response.json.return_value = {
@@ -161,14 +196,28 @@ class PrescriptionOCRUncertaintyTests(unittest.TestCase):
             }]
         }
 
-        with patch("prescription_service.requests.post", return_value=response) as post:
+        classification_response = Mock()
+        classification_response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": json.dumps({
+                "classification": "prescription",
+                "readable": True,
+            })}]}}]
+        }
+        with patch(
+            "prescription_service.requests.post",
+            side_effect=[classification_response, response],
+        ) as post:
             extract_prescription_ocr(self.image_bytes, "mock-prescription.png")
 
         prompt = " ".join(post.call_args.kwargs["json"]["contents"][0]["parts"][0]["text"].split())
         self.assertIn('transcribe "Cotton Bud" as "Cotton Bud"', prompt)
         self.assertIn('"Tab. Napa 500 mg"', prompt)
         self.assertIn("Never translate English into Bengali", prompt)
-        self.assertIn("Preserve Bengali text in Bengali", prompt)
+        self.assertIn("Supported output languages are Bangla and English only", prompt)
+        self.assertIn("Never translate Bangla into Hindi", prompt)
+        self.assertIn("Only Bangla Unicode and Latin-script English are supported output scripts", prompt)
+        self.assertIn("If the original script or language cannot be identified confidently", prompt)
+        self.assertIn("Preserve Bangla text in standard Bangla Unicode", prompt)
         self.assertIn("standard Bangla Unicode script", prompt)
         self.assertIn("base characters, vowel signs, diacritics, and conjunct characters", prompt)
         self.assertIn("Do not apply spelling correction", prompt)

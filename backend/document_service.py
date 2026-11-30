@@ -138,7 +138,7 @@ def ingest_pdf_document(
             publisher=publisher,
             language=language,
             document_type=document_type,
-            status="pending",
+            status="approved",
             uploaded_by=uploaded_by
         )
 
@@ -171,15 +171,15 @@ def ingest_pdf_document(
 
         db.add_all(documents)
 
-        db.commit()
-        db.refresh(knowledge_source)
-
-        return {
+        result = {
             "source_id": knowledge_source.id,
             "source_title": knowledge_source.source_title,
             "status": knowledge_source.status,
             "total_chunks": len(documents)
         }
+
+        db.commit()
+        return result
 
     except Exception:
         db.rollback()
@@ -246,8 +246,8 @@ def replace_pdf_document(
         # Step 6: Update source information
         source.original_filename = original_filename.strip()
 
-        # New content must be reviewed again
-        source.status = "pending"
+        # Replaced content is approved only with its chunks and embeddings.
+        source.status = "approved"
 
         # Step 7: Insert new chunks and embeddings
         documents = []
@@ -275,16 +275,16 @@ def replace_pdf_document(
         db.add_all(documents)
 
         # Commit old chunk deletion and new chunk insertion together
-        db.commit()
-        db.refresh(source)
-
-        return {
+        result = {
             "source_id": source.id,
             "source_title": source.source_title,
             "original_filename": source.original_filename,
             "status": source.status,
             "total_chunks": len(documents)
         }
+
+        db.commit()
+        return result
 
     except Exception:
         db.rollback()

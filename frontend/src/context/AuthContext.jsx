@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
 
 import api from "../services/api";
 
@@ -12,6 +13,24 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  // The Axios response interceptor dispatches this after clearing an expired token.
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      sessionStorage.removeItem("access_token");
+      setUser(null);
+
+      if (window.location.pathname !== "/login") {
+        navigate("/login", { replace: true });
+      }
+    };
+
+    window.addEventListener("careguide:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("careguide:unauthorized", handleUnauthorized);
+    };
+  }, [navigate]);
 
   // Check logged-in user when application starts
   useEffect(() => {

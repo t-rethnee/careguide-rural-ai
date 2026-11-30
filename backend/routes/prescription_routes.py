@@ -6,6 +6,7 @@ from dependencies import get_current_user
 from models import User
 from prescription_service import (
     MAX_PRESCRIPTION_SIZE,
+    PrescriptionClassificationError,
     PrescriptionServiceError,
     extract_prescription_ocr,
     generate_bangla_prescription_explanation,
@@ -63,6 +64,11 @@ async def upload_prescription_image(
 
     except HTTPException:
         raise
+    except PrescriptionClassificationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": error.code, "message": error.message},
+        ) from error
     except PrescriptionServiceError as error:
         # Keep upstream details and response content out of client-facing errors.
         raise HTTPException(

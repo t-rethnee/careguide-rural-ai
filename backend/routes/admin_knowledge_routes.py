@@ -98,8 +98,7 @@ async def upload_healthcare_document(
 
         return {
             "message": (
-                "Healthcare document uploaded successfully. "
-                "Waiting for admin approval."
+                "Healthcare document uploaded and approved successfully."
             ),
             "document": result
         }
@@ -409,8 +408,7 @@ async def replace_healthcare_document(
 
         return {
             "message": (
-                "Healthcare document replaced successfully. "
-                "Waiting for admin approval."
+                "Healthcare document replaced and approved successfully."
             ),
             "document": result
         }

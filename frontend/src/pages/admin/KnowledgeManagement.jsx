@@ -4,7 +4,6 @@ import {
   Upload,
   FileText,
   CheckCircle,
-  Clock,
   Trash2,
   Pencil,
   RefreshCw,
@@ -109,9 +108,7 @@ const KnowledgeManagement = () => {
         formData
       );
 
-      setMessage(
-        "নথিটি সফলভাবে আপলোড হয়েছে। অনুমোদনের অপেক্ষায় রয়েছে।"
-      );
+      setMessage("নথিটি সফলভাবে আপলোড হয়েছে এবং স্বয়ংক্রিয়ভাবে অনুমোদিত হয়েছে।");
 
       setForm({
         source_title: "",
@@ -132,30 +129,6 @@ const KnowledgeManagement = () => {
       );
     } finally {
       setUploading(false);
-    }
-  };
-
-  // Approve document
-  const handleApprove = async (id) => {
-    if (!window.confirm("আপনি কি এই নথিটি অনুমোদন করতে চান?")) {
-      return;
-    }
-
-    try {
-      setError("");
-      setMessage("");
-
-      await api.patch(
-        `/api/admin/knowledge-base/${id}/approve`
-      );
-
-      setMessage("নথিটি সফলভাবে অনুমোদিত হয়েছে।");
-      await fetchDocuments();
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-        "নথিটি অনুমোদন করা যায়নি।"
-      );
     }
   };
 
@@ -258,9 +231,7 @@ const KnowledgeManagement = () => {
         formData
       );
 
-      setMessage(
-        "নতুন PDF আপলোড হয়েছে। নথিটি আবার অনুমোদনের অপেক্ষায় রয়েছে।"
-      );
+      setMessage("নতুন PDF সফলভাবে আপলোড হয়েছে এবং স্বয়ংক্রিয়ভাবে অনুমোদিত হয়েছে।");
 
       await fetchDocuments();
     } catch (err) {
@@ -273,10 +244,6 @@ const KnowledgeManagement = () => {
       e.target.value = "";
     }
   };
-
-  const pendingCount = documents.filter(
-    (doc) => doc.status === "pending"
-  ).length;
 
   const approvedCount = documents.filter(
     (doc) => doc.status === "approved"
@@ -332,7 +299,7 @@ const KnowledgeManagement = () => {
           )}
 
           {/* Statistics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
 
             <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
               <div className="flex items-center gap-4">
@@ -347,24 +314,6 @@ const KnowledgeManagement = () => {
 
                   <h3 className="text-2xl font-bold text-gray-800">
                     {documents.length}
-                  </h3>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg bg-orange-50">
-                  <Clock className="text-orange-500" size={27} />
-                </div>
-
-                <div>
-                  <p className="text-gray-600 text-sm">
-                    অনুমোদনের অপেক্ষায়
-                  </p>
-
-                  <h3 className="text-2xl font-bold text-gray-800">
-                    {pendingCount}
                   </h3>
                 </div>
               </div>
@@ -528,7 +477,7 @@ const KnowledgeManagement = () => {
                 </h3>
 
                 <p className="text-sm text-gray-500 mt-1">
-                  সব নথির তালিকা ও অনুমোদনের অবস্থা দেখুন।
+                  আপলোড করা স্বাস্থ্য নথিগুলো দেখুন ও পরিচালনা করুন।
                 </p>
               </div>
 
@@ -570,7 +519,7 @@ const KnowledgeManagement = () => {
                       <th className="p-3 whitespace-nowrap">নথির নাম</th>
                       <th className="p-3 whitespace-nowrap">প্রকাশকারী</th>
                       <th className="p-3 whitespace-nowrap">ভাষা</th>
-                      <th className="p-3 whitespace-nowrap">অংশসংখ্যা</th>
+
                       <th className="p-3 whitespace-nowrap">অবস্থা</th>
                       <th className="p-3 whitespace-nowrap">কাজ</th>
                     </tr>
@@ -605,10 +554,6 @@ const KnowledgeManagement = () => {
                         </td>
 
                         <td className="p-3">
-                          {doc.total_chunks ?? 0}
-                        </td>
-
-                        <td className="p-3">
                           <span
                             className={`inline-block px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
                               doc.status === "approved"
@@ -626,19 +571,6 @@ const KnowledgeManagement = () => {
 
                         <td className="p-3">
                           <div className="flex items-center gap-3">
-
-                            {doc.status === "pending" && (
-                              <button
-                                onClick={() =>
-                                  handleApprove(doc.source_id)
-                                }
-                                title="নথি অনুমোদন করুন"
-                                aria-label="নথি অনুমোদন করুন"
-                                className="text-green-600 hover:text-green-800"
-                              >
-                                <CheckCircle size={19} />
-                              </button>
-                            )}
 
                             <button
                               onClick={() =>
