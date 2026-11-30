@@ -11,6 +11,7 @@ from routes.facility_routes import router as facility_router
 from routes.admin_knowledge_routes import router as admin_knowledge_router
 from routes.report_routes import router as report_router
 from routes.admin_report_routes import router as admin_report_router
+from routes.prescription_routes import router as prescription_router
 
 
 # Create database tables
@@ -20,7 +21,8 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="CareGuide Rural AI",
     description="Rural Healthcare Information and Navigation Assistant",
-    version="1.0.0"
+    version="1.0.0",
+    swagger_ui_parameters={"persistAuthorization": True}
 )
 
 
@@ -46,6 +48,7 @@ app.include_router(facility_router)
 app.include_router(admin_knowledge_router)
 app.include_router(report_router)
 app.include_router(admin_report_router)
+app.include_router(prescription_router)
 
 
 # Root Endpoint

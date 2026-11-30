@@ -20,6 +20,7 @@ python-dotenv
 python-multipart
 imageio-ffmpeg
 pypdf
+Pillow==13.0.0
 
 # Gemini AI
 google-genai
