@@ -1,6 +1,6 @@
 
 import { Link } from 'react-router-dom'
-import { Stethoscope, ArrowRight } from 'lucide-react'
+import { Stethoscope, ArrowRight, FileText } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/Navbar'
 
@@ -28,6 +28,19 @@ function Dashboard() {
             আপনার স্বাস্থ্যবিষয়ক সাধারণ প্রশ্নের উত্তর পেতে
             স্বাস্থ্য সহকারী ব্যবহার করুন।
           </p>
+        </section>
+
+        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+            <FileText size={25} />
+          </div>
+          <h2 className="mt-4 text-xl font-bold text-slate-800">প্রেসক্রিপশন বুঝুন</h2>
+          <p className="mt-2 leading-7 text-slate-600">
+            প্রেসক্রিপশনের ছবি থেকে লেখা দেখুন, মিলিয়ে নিন এবং সহজ বাংলায় ব্যাখ্যা পান।
+          </p>
+          <Link to="/prescription" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800 sm:w-auto">
+            প্রেসক্রিপশন ব্যাখ্যা দেখুন <ArrowRight size={19} />
+          </Link>
         </section>
 
         {/* Healthcare Assistant */}

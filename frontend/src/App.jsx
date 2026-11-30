@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import HealthcareAssistant from "./pages/HealthcareAssistant";
+import PrescriptionExplanation from "./pages/PrescriptionExplanation";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import KnowledgeManagement from "./pages/admin/KnowledgeManagement";
@@ -37,6 +38,15 @@ function App() {
         element={
           <ProtectedRoute>
             <HealthcareAssistant />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/prescription"
+        element={
+          <ProtectedRoute>
+            <PrescriptionExplanation />
           </ProtectedRoute>
         }
       />

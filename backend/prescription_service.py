@@ -31,10 +31,44 @@ _MEDICINE_FIELDS = (
     "duration",
 )
 
-TRANSCRIPTION_PROMPT = """Transcribe the prescription image, including Bengali and English handwriting.
+TRANSCRIPTION_PROMPT = """You are a literal transcription OCR system. Transcribe only what is visibly
+written in the prescription image, including Bengali and English handwriting. This is an
+extraction task, not translation, transliteration, interpretation, medicine identification,
+spelling correction, or medical advice.
+
+CRITICAL LANGUAGE AND FIDELITY RULES:
+- Preserve the original language and script word by word. A word written in English MUST stay
+  in English, with its original spelling. Never translate English into Bengali and never write
+  an English word phonetically using Bengali letters.
+- Preserve Bengali text in Bengali when it is written in Bengali. For Bangla handwriting,
+  carefully distinguish the visible Bangla base characters, vowel signs, diacritics, and
+  conjunct characters. Output confidently readable Bangla in standard
+  Bangla Unicode script, preserving the written word and its language. Do not output malformed
+  character sequences, mix Bangla letters into an English transliteration, or transliterate
+  Bangla into English letters.
+- Do not use context to repair or autocomplete a Bangla word. Do not apply spelling correction,
+  editorial rewriting, or normalization that changes the visible word or its medical meaning.
+  If one or more characters make a word uncertain, do not produce a plausible replacement:
+  use null for the corresponding structured field and list that field in uncertain_fields;
+  for free text, preserve only confidently readable text and put the unclear fragment in
+  unreadable_text.
+- For mixed-language text, preserve each word in the language and script in which it appears;
+  do not convert the whole prescription to one language.
+- Copy medicine names, brand names, generic names, product names, medical terms, and common
+  prescription words exactly as visible. For example, transcribe "Cotton Bud" as "Cotton Bud",
+  never as a Bengali translation or phonetic spelling. Transcribe "Tab. Napa 500 mg" exactly
+  as "Tab. Napa 500 mg" when that is what is written.
+- Preserve capitalization, punctuation, abbreviations, numbers, decimal points, units, symbols,
+  and dosage notation exactly. Do not expand abbreviations or reinterpret notation such as 1-0-1.
+- Never guess, autocorrect, complete, or infer an unclear or partially legible word. If a
+  structured medicine field cannot be read confidently, return null for that field and add its
+  field name to that medicine's uncertain_fields. Put unclear image text in unreadable_text;
+  do not replace it with a guessed word.
+- Do not add text that is not visible in the image. Keep the original line order and wording.
+
 Return only a JSON object with this exact structure:
 {
-  "prescription_text": "faithful transcription",
+  "prescription_text": "verbatim transcription in the original language/script",
   "medicines": [{
     "medicine_name": "exact visible text or null",
     "strength": "exact visible text or null",
@@ -46,12 +80,9 @@ Return only a JSON object with this exact structure:
   "unreadable_text": [],
   "uncertain_fields": []
 }
-Preserve spelling, language, script, and line order. Do not interpret, correct, translate,
-identify, or recommend medicines. Never guess or infer any medicine name, strength,
-instruction, dosage, frequency, or duration. Use JSON null for any field that is not
-confidently readable and include that field's name in uncertain_fields. Put unreadable
-portions in unreadable_text. Do not add explanations or commentary. Use arrays for all
-list fields and do not wrap the JSON in Markdown fences."""
+Use JSON null for any structured field that is not confidently readable and include that
+field's name in uncertain_fields. Use arrays for all list fields. Do not add explanations,
+commentary, translations, or Markdown fences."""
 
 
 class PrescriptionServiceError(Exception):
@@ -216,6 +247,7 @@ def generate_bangla_prescription_explanation(
             uncertain_fields_by_medicine.append((index, fields))
     uncertain = bool(uncertain_fields_by_medicine)
     prompt = f"""Explain these user-verified prescription details in simple, clear Bangla.
+This is the explanation stage, separate from OCR. The supplied values were reviewed by the user.
 Return only a JSON object with this structure:
 {{
   "explanation_bangla": "brief explanation in Bangla",
@@ -224,6 +256,13 @@ Return only a JSON object with this structure:
 
 Rules:
 - Explain only the medicine names and instructions explicitly present in the supplied data.
+- Keep every medicine name, brand name, generic name, product name, medical term, and other
+  English term exactly as supplied, in English. Never translate, transliterate, respell, or
+  phonetically rewrite these terms in Bengali. Explain around the original terms in Bangla.
+- Preserve numbers, decimal values, strengths, units, abbreviations, symbols, and dosage
+  notation exactly as supplied. Do not translate or expand them.
+- Preserve Bangla terms in Bangla. For mixed-language details, retain the original language and
+  script of each supplied term while writing the explanation in Bangla.
 - Preserve each dosage and instruction exactly as written. You may add a simple Bangla explanation,
   but keep the original instruction unchanged and do not change its meaning.
 - Never interpret dosage notation such as 0-1-0 or 1-0-1 as morning, afternoon, or night timing.
