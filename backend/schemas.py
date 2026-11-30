@@ -1,7 +1,7 @@
 
+from typing import Literal, Optional
+
 from pydantic import BaseModel, EmailStr, Field, model_validator
-from typing import Optional
-from pydantic import BaseModel
 
 class UserRegister(BaseModel):
 
@@ -56,3 +56,39 @@ class FacilityResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ExtractedMedicineDetails(BaseModel):
+    """Medicine details transcribed from a prescription; unknown values stay null."""
+
+    medicine_name: Optional[str] = None
+    strength: Optional[str] = None
+    instructions: Optional[str] = None
+    duration: Optional[str] = None
+    uncertain_fields: list[str] = Field(default_factory=list)
+
+
+class PrescriptionOCRResult(BaseModel):
+    """Unverified text and medicine details extracted from an uploaded prescription."""
+
+    prescription_text: str = ""
+    medicines: list[ExtractedMedicineDetails] = Field(default_factory=list)
+    other_instructions: list[str] = Field(default_factory=list)
+    unreadable_text: list[str] = Field(default_factory=list)
+    uncertain_fields: list[str] = Field(default_factory=list)
+    verified: Literal[False] = False
+
+
+class PrescriptionVerification(BaseModel):
+    """User-reviewed prescription details submitted before explanation generation."""
+
+    medicines: list[ExtractedMedicineDetails] = Field(min_length=1)
+    other_instructions: list[str] = Field(default_factory=list)
+    confirmed: Literal[True]
+
+
+class BanglaPrescriptionExplanation(BaseModel):
+    """Simple Bangla explanation generated from user-verified prescription details."""
+
+    explanation_bangla: str = Field(min_length=1)
+    medicine_explanations: list[str] = Field(default_factory=list)
