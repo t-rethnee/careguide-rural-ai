@@ -4,6 +4,7 @@ uvicorn[standard]
 
 # Database
 sqlalchemy
+alembic
 psycopg[binary]
 pgvector
 

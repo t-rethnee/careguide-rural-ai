@@ -118,7 +118,10 @@ def get_insufficient_information_response() -> str:
 # Generate RAG-based Healthcare Response
 # =====================================
 
-def generate_healthcare_response(question: str) -> str:
+def generate_healthcare_response(
+    question: str,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> str:
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Healthcare question cannot be empty.")
@@ -150,6 +153,21 @@ def generate_healthcare_response(question: str) -> str:
     retrieved_context = build_retrieved_context(
         retrieved_documents
     )
+
+    history_lines = []
+    for message in (conversation_history or [])[-10:]:
+        role = message.get("role")
+        content = message.get("content")
+        if role in {"user", "assistant"} and isinstance(content, str):
+            history_lines.append(f"{role.title()}: {content[:4000]}")
+    conversation_history_section = "\n\n"
+    if history_lines:
+        conversation_history_section = (
+            "\n\nRECENT CONVERSATION HISTORY "
+            "(for resolving references only; it is not verified medical evidence):\n\n"
+            + "\n".join(history_lines)
+            + "\n\n"
+        )
 
     # Step 4: Create grounded healthcare prompt
     prompt = f"""
@@ -193,7 +211,7 @@ VERIFIED KNOWLEDGE BASE CONTEXT:
 
 {retrieved_context}
 
-
+{conversation_history_section}
 USER'S HEALTHCARE QUESTION:
 
 {question}

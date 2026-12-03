@@ -3,11 +3,13 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from database import SessionLocal
+from database import get_db
 from dependencies import get_current_admin
 from models import User, UserReport
+from routes.report_routes import serialize_report
+from schemas import AdminReportDetail, AdminReportListResponse
 
 
 router = APIRouter(
@@ -37,79 +39,59 @@ class ReportReviewUpdate(BaseModel):
 # Get All User Reports
 # =====================================
 
-@router.get("/")
+@router.get("/", response_model=AdminReportListResponse)
 def get_all_reports(
-    current_admin: User = Depends(get_current_admin)
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
 ):
-
-    db = SessionLocal()
-
-    try:
-        reports = (
-            db.query(UserReport)
-            .order_by(UserReport.created_at.desc())
-            .all()
+    reports = (
+        db.query(UserReport)
+        .options(
+            selectinload(UserReport.facility),
+            selectinload(UserReport.conversation),
+            selectinload(UserReport.message),
         )
-
-        return {
-            "total_reports": len(reports),
-            "reports": [
-                {
-                    "id": report.id,
-                    "user_id": report.user_id,
-                    "question": report.question,
-                    "report_type": report.report_type,
-                    "description": report.description,
-                    "status": report.status,
-                    "created_at": report.created_at
-                }
-                for report in reports
-            ]
-        }
-
-    finally:
-        db.close()
+        .order_by(UserReport.created_at.desc(), UserReport.id.desc())
+        .all()
+    )
+    return {
+        "total_reports": len(reports),
+        "reports": [serialize_report(report) for report in reports],
+    }
 
 
 # =====================================
 # Get Single Report Details
 # =====================================
 
-@router.get("/{report_id}")
+@router.get("/{report_id}", response_model=AdminReportDetail)
 def get_report_details(
     report_id: int,
-    current_admin: User = Depends(get_current_admin)
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
 ):
+    report = (
+        db.query(UserReport)
+        .options(
+            selectinload(UserReport.facility),
+            selectinload(UserReport.conversation),
+            selectinload(UserReport.message),
+        )
+        .filter(UserReport.id == report_id)
+        .first()
+    )
+    if not report:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Report not found."
+        )
 
-    db = SessionLocal()
-
-    try:
-        report = db.query(UserReport).filter(
-            UserReport.id == report_id
-        ).first()
-
-        if not report:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Report not found."
-            )
-
-        return {
-            "id": report.id,
-            "user_id": report.user_id,
-            "question": report.question,
-            "ai_response": report.ai_response,
-            "report_type": report.report_type,
-            "description": report.description,
-            "status": report.status,
-            "admin_note": report.admin_note,
-            "reviewed_by": report.reviewed_by,
-            "reviewed_at": report.reviewed_at,
-            "created_at": report.created_at
-        }
-
-    finally:
-        db.close()
+    return {
+        **serialize_report(report),
+        "admin_note": report.admin_note,
+        "reviewed_by": report.reviewed_by,
+        "reviewed_at": report.reviewed_at,
+    }
 
 
 # =====================================
@@ -120,7 +102,8 @@ def get_report_details(
 def update_report_review(
     report_id: int,
     review_data: ReportReviewUpdate,
-    current_admin: User = Depends(get_current_admin)
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
 ):
 
     allowed_statuses = [
@@ -134,8 +117,6 @@ def update_report_review(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid status. Use pending, reviewed, or resolved."
         )
-
-    db = SessionLocal()
 
     try:
         report = db.query(UserReport).filter(
@@ -169,6 +150,3 @@ def update_report_review(
     except Exception:
         db.rollback()
         raise
-
-    finally:
-        db.close()
