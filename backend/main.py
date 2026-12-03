@@ -14,8 +14,20 @@ from routes.admin_report_routes import router as admin_report_router
 from routes.prescription_routes import router as prescription_router
 
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# Preserve the existing bootstrap behavior for the original schema. Conversation
+# and prescription-history tables are managed through Alembic migrations.
+Base.metadata.create_all(
+    bind=engine,
+    tables=[
+        table
+        for table in Base.metadata.sorted_tables
+        if table.name not in {
+            "conversations",
+            "conversation_messages",
+            "prescription_explanation_history",
+        }
+    ],
+)
 
 
 app = FastAPI(
