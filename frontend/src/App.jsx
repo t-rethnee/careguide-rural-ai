@@ -7,10 +7,13 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import HealthcareAssistant from "./pages/HealthcareAssistant";
 import PrescriptionExplanation from "./pages/PrescriptionExplanation";
+import HealthcareFacilities from "./pages/HealthcareFacilities";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import KnowledgeManagement from "./pages/admin/KnowledgeManagement";
 import ReportManagement from "./pages/admin/ReportManagement";
+import FacilityManagement from "./pages/admin/FacilityManagement";
+import EmergencyContactManagement from "./pages/admin/EmergencyContactManagement";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
@@ -51,6 +54,15 @@ function App() {
         }
       />
 
+      <Route
+        path="/facilities"
+        element={
+          <ProtectedRoute>
+            <HealthcareFacilities />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Admin Protected Pages */}
       <Route
         path="/admin"
@@ -66,6 +78,24 @@ function App() {
         element={
           <AdminRoute>
             <KnowledgeManagement />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/facilities"
+        element={
+          <AdminRoute>
+            <FacilityManagement />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/emergency-contacts"
+        element={
+          <AdminRoute>
+            <EmergencyContactManagement />
           </AdminRoute>
         }
       />

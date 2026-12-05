@@ -265,6 +265,26 @@ class ReportManagementAPITests(unittest.TestCase):
         self.assertEqual("pending", detail.json()["status"])
         self.assertIn("admin_note", detail.json())
 
+    def test_general_users_cannot_access_admin_report_management(self):
+        report_id = self.create_report().json()["id"]
+
+        listing = self.client.get(
+            "/api/admin/reports/", headers=self.headers(self.user_token)
+        )
+        detail = self.client.get(
+            f"/api/admin/reports/{report_id}",
+            headers=self.headers(self.user_token),
+        )
+        update = self.client.patch(
+            f"/api/admin/reports/{report_id}",
+            json={"status": "resolved", "admin_note": "Not an admin."},
+            headers=self.headers(self.user_token),
+        )
+
+        self.assertEqual(403, listing.status_code)
+        self.assertEqual(403, detail.status_code)
+        self.assertEqual(403, update.status_code)
+
 
 if __name__ == "__main__":
     unittest.main()

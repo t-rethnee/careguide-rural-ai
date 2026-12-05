@@ -19,6 +19,11 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/login" replace />
   }
 
+  // Redirect admins to admin dashboard
+  if (user.role === "admin") {
+    return <Navigate to="/admin" replace />
+  }
+
   return children
 }
 

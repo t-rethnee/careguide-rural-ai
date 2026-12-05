@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   BookOpenText,
   MessageSquareText,
+  PhoneCall,
   ShieldCheck,
 } from "lucide-react";
 
@@ -54,7 +55,7 @@ const AdminDashboard = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
               <Link
                 to="/admin/knowledge"
                 className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 sm:p-7"
@@ -113,6 +114,32 @@ const AdminDashboard = () => {
                     size={19}
                     className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                   />
+                </div>
+              </Link>
+
+              <Link
+                to="/admin/emergency-contacts"
+                className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-rose-200 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-rose-600 focus:ring-offset-2 sm:p-7"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-700 ring-1 ring-rose-100">
+                    <PhoneCall size={24} />
+                  </div>
+                  <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800">
+                    জরুরি সেবা
+                  </span>
+                </div>
+
+                <h4 className="mt-6 text-xl font-bold text-slate-900">
+                  জরুরি যোগাযোগ
+                </h4>
+                <p className="mt-3 min-h-20 text-sm leading-7 text-slate-600">
+                  জরুরি ফোন নম্বর যোগ করুন, তথ্য সম্পাদনা করুন এবং যাচাই শেষে ব্যবহারকারীদের জন্য প্রকাশ করুন।
+                </p>
+
+                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-semibold text-rose-800">
+                  <span>যোগাযোগ পরিচালনা করুন</span>
+                  <ArrowUpRight size={19} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </div>
               </Link>
             </div>

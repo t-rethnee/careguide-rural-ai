@@ -42,6 +42,117 @@ const getConversationDateGroup = (timestamp) => {
 
 const DATE_GROUPS = ["আজ", "গতকাল", "গত ৭ দিন", "আগের"];
 
+const FACILITY_SECTION_MARKER =
+  "\u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0\u09c7\u09b0 \u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09ad\u09bf\u09a4\u09cd\u09a4\u09bf\u0995 \u09a4\u09a5\u09cd\u09af:";
+
+const getUniqueFacilities = (facilities) => {
+  const unique = new Map();
+  (Array.isArray(facilities) ? facilities : []).forEach((facility) => {
+    const key = facility.id ?? (facility.name + "-" + (facility.address || facility.area_name || ""));
+    const previous = unique.get(key);
+    if (!previous) {
+      unique.set(key, facility);
+      return;
+    }
+
+    const services = new Map();
+    [...(previous.matched_services || []), ...(facility.matched_services || [])]
+      .forEach((service) => {
+        services.set(
+          service.service_name + "-" + service.service_category,
+          service,
+        );
+      });
+    unique.set(key, { ...previous, matched_services: [...services.values()] });
+  });
+  return [...unique.values()];
+};
+
+const SERVICE_LABELS_BN = {
+  emergency: "\u099c\u09b0\u09c1\u09b0\u09bf \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  opd: "\u09a1\u09be\u0995\u09cd\u09a4\u09be\u09b0 \u09a6\u09c7\u0996\u09be\u09a8\u09cb",
+  pharmacy: "\u0993\u09b7\u09c1\u09a7 \u09aa\u09be\u0993\u09df\u09be",
+  pathology: "\u09b0\u0995\u09cd\u09a4 \u0993 \u0985\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09af \u09aa\u09b0\u09c0\u0995\u09cd\u09b7\u09be",
+  ambulance: "\u0985\u09cd\u09af\u09be\u09ae\u09cd\u09ac\u09c1\u09b2\u09c7\u09a8\u09cd\u09b8",
+  "operation theater": "\u0985\u09aa\u09be\u09b0\u09c7\u09b6\u09a8",
+  ipd: "\u09b9\u09be\u09b8\u09aa\u09be\u09a4\u09be\u09b2\u09c7 \u09ad\u09b0\u09cd\u09a4\u09bf",
+  cardiology: "\u09b9\u09c3\u09a6\u09b0\u09cb\u0997\u09c7\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  "ent & head neck surgery": "\u0995\u09be\u09a8, \u09a8\u09be\u0995 \u0993 \u0997\u09b2\u09be\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  ophthalmology: "\u099a\u09cb\u0996\u09c7\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  "gynecology & obstetrics": "\u09a8\u09be\u09b0\u09c0 \u0993 \u09aa\u09cd\u09b0\u09b8\u09c2\u09a4\u09bf \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  oncology: "\u0995\u09cd\u09af\u09be\u09a8\u09cd\u09b8\u09be\u09b0\u09c7\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+};
+
+const getServiceLabel = (serviceName) => {
+  const name = typeof serviceName === "string" ? serviceName.trim() : "";
+  return SERVICE_LABELS_BN[name.toLocaleLowerCase()] || name;
+};
+
+const cleanLocationPart = (value) => {
+  if (typeof value !== "string") return "";
+
+  return value
+    .split(/[,;|]/)
+    .map((part) => part
+      .replace(/\b(?:urban\s+)?ward\s*(?:no\.?|number|#)?\s*[-:]?\s*\d+[a-z]?\b/gi, "")
+      .replace(/(?:\u0993\u09af\u09bc\u09be\u09b0\u09cd\u09a1|\u0993\u09df\u09be\u09b0\u09cd\u09a1)\s*(?:\u09a8\u0982|\u09a8\u09ae\u09cd\u09ac\u09b0|#)?\s*[-:]?\s*[\u09e6-\u09ef0-9]+/gi, "")
+      .replace(/\s+/g, " ")
+      .trim())
+    .filter(Boolean)
+    .join(", ");
+};
+
+const getFacilityLocation = (facility) => {
+  const parts = [facility.address, facility.area_name, facility.upazila, facility.district]
+    .map(cleanLocationPart)
+    .filter(Boolean);
+  const uniqueParts = [...new Map(parts.map((part) => [part.toLocaleLowerCase(), part])).values()];
+  return uniqueParts.slice(0, 3).join(", ");
+};
+
+function FacilityResultCard({ facility }) {
+  const name = facility.name_bangla?.trim() || facility.name?.trim();
+  const location = getFacilityLocation(facility);
+  const phone = typeof facility.contact_number === "string"
+    ? facility.contact_number.trim()
+    : "";
+  const services = [...new Set(
+    (Array.isArray(facility.matched_services) ? facility.matched_services : [])
+      .map((service) => getServiceLabel(service.service_name))
+      .filter(Boolean),
+  )];
+
+  return (
+    <article className="min-w-0 rounded-xl border border-teal-200 bg-white p-3 sm:p-4">
+      {name && <h3 className="break-words text-sm font-bold leading-6 text-slate-900">{name}</h3>}
+
+      {location && (
+        <p className="mt-2 break-words text-sm leading-6 text-slate-600">
+          <span className="font-medium text-slate-700">{"\u09a0\u09bf\u0995\u09be\u09a8\u09be:"}</span> {location}
+        </p>
+      )}
+
+      {services.length > 0 && (
+        <div className="mt-2">
+          <span className="text-sm font-medium text-slate-700">{"\u09b8\u09c7\u09ac\u09be:"}</span>
+          <ul className="ml-1 inline-flex flex-wrap gap-x-2 text-sm leading-6 text-slate-700">
+            {services.map((service) => <li key={service}>{service}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {phone && (
+        <p className="mt-2 break-all text-sm text-slate-700">
+          <span className="font-medium">{"\u09ab\u09cb\u09a8:"}</span>{" "}
+          <a href={"tel:" + phone} className="text-teal-800 underline underline-offset-2">
+            {phone}
+          </a>
+        </p>
+      )}
+    </article>
+  );
+}
+
 function HealthcareAssistant() {
   const { user } = useAuth();
 
@@ -197,6 +308,10 @@ function HealthcareAssistant() {
         {
           id: assistantMessageId,
           text: response.data.answer,
+          displayText: Array.isArray(response.data.facilities) && response.data.facilities.length > 0
+            ? response.data.answer.split(FACILITY_SECTION_MARKER)[0].trim()
+            : response.data.answer,
+          facilities: getUniqueFacilities(response.data.facilities),
           sender: "assistant",
         },
       ]);
@@ -656,10 +771,21 @@ function HealthcareAssistant() {
                 </div>
               )}
               {messages.map((message) => (
-                <div key={message.id} className={`flex items-start gap-3 ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
+                <div key={message.id} className={"flex items-start gap-3 " + (message.sender === "user" ? "justify-end" : "justify-start")}>
                   {message.sender === "assistant" && <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-teal-800"><Bot size={19} /></div>}
-                  <div className={`max-w-[88%] sm:max-w-[82%] ${message.sender === "user" ? "order-first" : ""}`}>
-                    <div className={`rounded-2xl px-4 py-3.5 text-[15px] leading-7 whitespace-pre-wrap ${message.sender === "user" ? "rounded-tr-md bg-teal-700 text-white" : "rounded-tl-md bg-slate-100 text-slate-800"}`}>{message.text}</div>
+                  <div className={"min-w-0 " + (message.facilities?.length ? "max-w-[96%] sm:max-w-[92%]" : "max-w-[88%] sm:max-w-[82%]") + " " + (message.sender === "user" ? "order-first" : "")}>
+                    {(message.displayText ?? message.text) && (
+                      <div className={"rounded-2xl px-4 py-3.5 text-[15px] leading-7 whitespace-pre-wrap " + (message.sender === "user" ? "rounded-tr-md bg-teal-700 text-white" : "rounded-tl-md bg-slate-100 text-slate-800")}>
+                        {message.displayText ?? message.text}
+                      </div>
+                    )}
+                    {message.facilities?.length > 0 && (
+                      <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
+                        {message.facilities.map((facility) => (
+                          <FacilityResultCard key={facility.id ?? facility.name} facility={facility} />
+                        ))}
+                      </div>
+                    )}
                     {message.sender === "assistant" && (
                       <button type="button" onClick={() => playSpeech(message.text, message.id)} disabled={speakingId !== null && speakingId !== message.id} className="mt-2 inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-teal-700 hover:bg-teal-50 disabled:opacity-50" aria-label="উত্তর শুনুন">
                         {speakingId === message.id ? <><LoaderCircle size={16} className="animate-spin" /> অডিও চলছে / বন্ধ করুন</> : <><Volume2 size={16} /> শুনুন</>}
