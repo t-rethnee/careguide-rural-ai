@@ -8,6 +8,9 @@ import models
 from routes.auth_routes import router as auth_router
 from routes.ai_routes import router as ai_router
 from routes.facility_routes import router as facility_router
+from routes.admin_facility_routes import router as admin_facility_router
+from routes.emergency_contact_routes import router as emergency_contact_router
+from routes.admin_emergency_contact_routes import router as admin_emergency_contact_router
 from routes.admin_knowledge_routes import router as admin_knowledge_router
 from routes.report_routes import router as report_router
 from routes.admin_report_routes import router as admin_report_router
@@ -57,6 +60,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(ai_router)
 app.include_router(facility_router)
+app.include_router(admin_facility_router)
+app.include_router(emergency_contact_router)
+app.include_router(admin_emergency_contact_router)
 app.include_router(admin_knowledge_router)
 app.include_router(report_router)
 app.include_router(admin_report_router)

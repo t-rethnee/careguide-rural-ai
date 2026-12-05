@@ -11,8 +11,9 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import HealthcareFacility, FacilityService
-from schemas import FacilityResponse
+from facility_search_service import search_facilities as search_facility_records
+from models import HealthcareFacility
+from schemas import FacilityResponse, FacilitySearchResponse
 
 
 router = APIRouter(
@@ -22,45 +23,13 @@ router = APIRouter(
 
 
 # Location-based and service-based facility search
-@router.get("/search", response_model=list[FacilityResponse])
+@router.get("/search", response_model=list[FacilitySearchResponse])
 def search_facilities(
     location: Optional[str] = Query(None),
     service: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    query = db.query(HealthcareFacility).filter(
-        HealthcareFacility.is_searchable == True
-    )
-
-    # Location-based search
-    if location:
-        search_term = f"%{location.strip()}%"
-
-        query = query.filter(
-            (HealthcareFacility.area_name.ilike(search_term)) |
-            (HealthcareFacility.upazila.ilike(search_term)) |
-            (HealthcareFacility.district.ilike(search_term)) |
-            (HealthcareFacility.name.ilike(search_term)) |
-            (HealthcareFacility.name_bangla.ilike(search_term))
-        )
-
-    # Service-based search
-    if service:
-        search_term = f"%{service.strip()}%"
-
-        query = query.join(
-            FacilityService,
-            HealthcareFacility.id == FacilityService.facility_id
-        ).filter(
-            (FacilityService.service_name.ilike(search_term)) |
-            (FacilityService.service_category.ilike(search_term))
-        )
-
-    facilities = query.distinct().order_by(
-        HealthcareFacility.name
-    ).all()
-
-    return facilities
+    return search_facility_records(db, location=location, service=service)
 
 
 # Individual facility details

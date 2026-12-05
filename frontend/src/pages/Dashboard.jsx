@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   BookOpenText,
+  Building2,
   ChevronRight,
   FileText,
   HeartPulse,
@@ -16,6 +17,7 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Stethoscope,
+  Send,
   UserRound,
   X,
 } from 'lucide-react'
@@ -23,6 +25,7 @@ import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 
 const navigation = [
+  { label: 'হাসপাতাল খুঁজুন', to: '/facilities', icon: Building2 },
   { label: 'ড্যাশবোর্ড', to: '/dashboard', icon: LayoutDashboard },
   { label: 'AI স্বাস্থ্য সহকারী', to: '/assistant', icon: Stethoscope },
   { label: 'প্রেসক্রিপশন ব্যাখ্যা', to: '/prescription', icon: FileText },
@@ -67,6 +70,83 @@ function Dashboard() {
   const [overview, setOverview] = useState({ conversations: null, prescriptions: null, reports: null })
   const [recentConversations, setRecentConversations] = useState([])
   const [recentStatus, setRecentStatus] = useState('loading')
+  const [facilities, setFacilities] = useState([])
+  const [facilityLoadError, setFacilityLoadError] = useState(false)
+  const [reportCategory, setReportCategory] = useState('facility_name_address')
+  const [reportFacilityId, setReportFacilityId] = useState('')
+  const [reportDescription, setReportDescription] = useState('')
+  const [reportSubmitting, setReportSubmitting] = useState(false)
+  const [reportMessage, setReportMessage] = useState('')
+  const [reportError, setReportError] = useState('')
+
+  const facilityReportCategories = ['facility_name_address', 'facility_contact', 'other_facility']
+  const reportOptions = {
+    facility_name_address: { label: 'প্রতিষ্ঠানের নাম বা ঠিকানা ভুল', reportType: 'outdated_facility_information' },
+    facility_contact: { label: 'ফোন বা যোগাযোগের তথ্য ভুল/পুরোনো', reportType: 'outdated_facility_information' },
+    healthcare_information: { label: 'স্বাস্থ্যবিষয়ক তথ্য ভুল', reportType: 'incorrect_ai_information' },
+    other_facility: { label: 'প্রতিষ্ঠান-সম্পর্কিত অন্য সমস্যা', reportType: 'outdated_facility_information' },
+  }
+  const requiresFacility = facilityReportCategories.includes(reportCategory)
+
+  useEffect(() => {
+    if (user?.role !== 'user') return
+
+    let mounted = true
+    api.get('/api/facilities/search')
+      .then((response) => {
+        if (mounted) setFacilities(Array.isArray(response.data) ? response.data : [])
+      })
+      .catch(() => {
+        if (mounted) setFacilityLoadError(true)
+      })
+
+    return () => { mounted = false }
+  }, [user?.role])
+
+  const handleReportSubmit = async (event) => {
+    event.preventDefault()
+    setReportMessage('')
+    setReportError('')
+
+    const description = reportDescription.trim()
+    if (description.length < 5) {
+      setReportError('অনুগ্রহ করে অন্তত ৫ অক্ষরে সমস্যাটি লিখুন।')
+      return
+    }
+    if (requiresFacility && !reportFacilityId) {
+      setReportError('যে প্রতিষ্ঠানের তথ্য জানাচ্ছেন, সেটি নির্বাচন করুন।')
+      return
+    }
+
+    const category = reportOptions[reportCategory]
+    const facilityLabel = facilities.find((facility) => String(facility.id) === reportFacilityId)?.name_bangla
+      || facilities.find((facility) => String(facility.id) === reportFacilityId)?.name
+    const reportText = `সমস্যার ধরন: ${category.label}${facilityLabel ? `\nপ্রতিষ্ঠান: ${facilityLabel}` : ''}\n\nবিবরণ: ${description}`
+    if (reportText.length > 3000) {
+      setReportError('বিবরণটি একটু সংক্ষিপ্ত করুন, তারপর আবার জমা দিন।')
+      return
+    }
+
+    try {
+      setReportSubmitting(true)
+      await api.post('/api/reports/', {
+        report_type: category.reportType,
+        description: reportText,
+        facility_id: reportFacilityId ? Number(reportFacilityId) : null,
+      })
+      setReportDescription('')
+      setReportFacilityId('')
+      setReportMessage('আপনার প্রতিবেদন জমা হয়েছে। প্রশাসক এটি পর্যালোচনা করবেন।')
+      setOverview((current) => ({
+        ...current,
+        reports: current.reports === null ? null : current.reports + 1,
+      }))
+    } catch {
+      setReportError('প্রতিবেদন জমা হয়নি। আপনার তথ্য দেখে আবার চেষ্টা করুন।')
+    } finally {
+      setReportSubmitting(false)
+    }
+  }
 
   const displayName = user?.full_name?.trim()
   const initials = displayName?.charAt(0)?.toLocaleUpperCase('bn-BD') || 'ব'
@@ -165,7 +245,7 @@ function Dashboard() {
           </div>
           <nav className="space-y-1 px-3 py-2" aria-label="প্রধান নেভিগেশন">
             {navigation.map(({ label, to, icon: Icon }, index) => {
-              const active = index === 0 && location.pathname === '/dashboard'
+              const active = location.pathname === to && (to !== '/assistant' || index === 2)
               return (
                 <Link
                   key={label}
@@ -296,6 +376,41 @@ function Dashboard() {
                 </p>
               </aside>
             </section>
+
+            {user?.role === 'user' && (
+              <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="report-title">
+                <div className="mb-5">
+                  <h2 id="report-title" className="text-lg font-bold text-slate-900">ভুল তথ্যের প্রতিবেদন</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">কোনো প্রতিষ্ঠানের বা স্বাস্থ্যবিষয়ক তথ্য ভুল হলে আমাদের জানান।</p>
+                </div>
+                {reportMessage && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{reportMessage}</p>}
+                {reportError && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{reportError}</p>}
+                <form onSubmit={handleReportSubmit} className="space-y-4">
+                  <div>
+                    <label htmlFor="report-category" className="mb-1.5 block text-sm font-medium text-slate-700">সমস্যার ধরন</label>
+                    <select id="report-category" value={reportCategory} onChange={(event) => setReportCategory(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100">
+                      {Object.entries(reportOptions).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="report-facility" className="mb-1.5 block text-sm font-medium text-slate-700">প্রতিষ্ঠান{requiresFacility ? ' (প্রয়োজনীয়)' : ' (ঐচ্ছিক)'}</label>
+                    <select id="report-facility" value={reportFacilityId} onChange={(event) => setReportFacilityId(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100">
+                      <option value="">প্রতিষ্ঠান নির্বাচন করুন</option>
+                      {facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name_bangla || facility.name}{facility.upazila ? ` — ${facility.upazila}` : ''}</option>)}
+                    </select>
+                    {facilityLoadError && <p className="mt-1 text-xs text-amber-700">প্রতিষ্ঠানের তালিকা আনা যায়নি। পরে আবার চেষ্টা করুন।</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="report-description" className="mb-1.5 block text-sm font-medium text-slate-700">সমস্যার বিবরণ</label>
+                    <textarea id="report-description" value={reportDescription} onChange={(event) => setReportDescription(event.target.value)} required minLength={5} maxLength={3000} rows={4} placeholder="কোন তথ্যটি ভুল বা পুরোনো, সহজভাবে লিখুন" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100" />
+                    <p className="mt-1 text-xs text-slate-500">৫ থেকে ৩০০০ অক্ষরের মধ্যে লিখুন।</p>
+                  </div>
+                  <button type="submit" disabled={reportSubmitting} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                    <Send size={17} />{reportSubmitting ? 'জমা হচ্ছে…' : 'প্রতিবেদন জমা দিন'}
+                  </button>
+                </form>
+              </section>
+            )}
 
             <footer className="mt-8 flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
               <span>CareGuide Rural AI</span>

@@ -156,6 +156,8 @@ const ReportManagement = () => {
 
   const getReportTypeLabel = (type) => {
     const types = {
+      incorrect_ai_information: "ভুল স্বাস্থ্যতথ্য",
+      outdated_facility_information: "প্রতিষ্ঠানের ভুল বা পুরোনো তথ্য",
       inaccurate: "ভুল তথ্য",
       outdated: "পুরোনো তথ্য",
       inappropriate: "অনুপযুক্ত উত্তর",
@@ -449,6 +451,23 @@ const ReportManagement = () => {
                       {getReportTypeLabel(selectedReport.report_type)}
                     </p>
                   </div>
+
+                  {selectedReport.facility && (
+                    <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4">
+                      <p className="text-sm text-gray-500">সংশ্লিষ্ট স্বাস্থ্যসেবা প্রতিষ্ঠান</p>
+                      <p className="mt-1 font-semibold text-gray-900">
+                        {selectedReport.facility.name_bangla || selectedReport.facility.name}
+                        {selectedReport.facility.name_bangla && selectedReport.facility.name && (
+                          <span className="ml-2 font-normal text-gray-600">({selectedReport.facility.name})</span>
+                        )}
+                      </p>
+                      {(selectedReport.facility.upazila || selectedReport.facility.district) && (
+                        <p className="mt-1 text-sm text-gray-600">
+                          {[selectedReport.facility.upazila, selectedReport.facility.district].filter(Boolean).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <p className="text-sm text-gray-500">

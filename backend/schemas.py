@@ -1,5 +1,6 @@
 
 from datetime import datetime
+import re
 from typing import Annotated, Literal, Optional
 
 from pydantic import (
@@ -103,6 +104,203 @@ class FacilityResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class FacilityAdminListResponse(BaseModel):
+    facilities: list[FacilityResponse]
+    total: int
+    offset: int
+    limit: int
+
+
+class FacilityContactUpdate(BaseModel):
+    """Admin-edited public facility contact details; null or blank clears a value."""
+
+    model_config = {"extra": "forbid"}
+
+    address: Optional[str] = Field(default=None, max_length=2000)
+    contact_number: Optional[str] = Field(default=None, max_length=30)
+    email: Optional[EmailStr] = Field(default=None, max_length=255)
+
+    @field_validator("address", mode="before")
+    @classmethod
+    def normalize_address(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("contact_number", mode="before")
+    @classmethod
+    def normalize_contact_number(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        normalized = " ".join(value.split())
+        if not normalized:
+            return None
+        if not re.fullmatch(r"\+?[0-9][0-9().\-\s]{2,29}", normalized):
+            raise ValueError("Phone number contains unsupported characters.")
+        return normalized
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        return normalized or None
+
+    @model_validator(mode="after")
+    def require_an_update_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one facility contact field must be supplied.")
+        return self
+
+
+class FacilityServiceResponse(BaseModel):
+    service_name: str
+    service_category: str
+
+    class Config:
+        from_attributes = True
+
+
+class FacilitySearchResponse(FacilityResponse):
+    matched_services: list[FacilityServiceResponse] = Field(default_factory=list)
+
+
+class EmergencyContactFacilityInfo(BaseModel):
+    id: int
+    name: str
+    name_bangla: Optional[str] = None
+    address: Optional[str] = None
+    area_name: str
+    upazila: str
+    district: str
+
+
+class EmergencyContactCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    facility_id: int = Field(gt=0)
+    contact_name: Optional[str] = Field(default=None, max_length=150)
+    contact_number: str = Field(min_length=3, max_length=30)
+    contact_type: str = Field(min_length=1, max_length=100)
+    source_name: Optional[str] = Field(default=None, max_length=255)
+    source_url: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("contact_name", "source_name", "source_url", mode="before")
+    @classmethod
+    def normalize_optional_text(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return value.strip() or None
+
+    @field_validator("contact_type")
+    @classmethod
+    def normalize_contact_type(cls, value):
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Contact type is required.")
+        return normalized
+
+    @field_validator("contact_number")
+    @classmethod
+    def validate_contact_number(cls, value):
+        normalized = " ".join(value.split())
+        if not re.fullmatch(r"\+?[0-9][0-9().\-\s]{2,29}", normalized):
+            raise ValueError("Enter a valid phone number.")
+        return normalized
+
+
+class EmergencyContactUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    facility_id: Optional[int] = Field(default=None, gt=0)
+    contact_name: Optional[str] = Field(default=None, max_length=150)
+    contact_number: Optional[str] = Field(default=None, min_length=3, max_length=30)
+    contact_type: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    source_name: Optional[str] = Field(default=None, max_length=255)
+    source_url: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("contact_name", "source_name", "source_url", mode="before")
+    @classmethod
+    def normalize_optional_text(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return value.strip() or None
+
+    @field_validator("contact_number")
+    @classmethod
+    def validate_contact_number(cls, value):
+        if value is None:
+            raise ValueError("Contact number cannot be empty.")
+        normalized = " ".join(value.split())
+        if not re.fullmatch(r"\+?[0-9][0-9().\-\s]{2,29}", normalized):
+            raise ValueError("Enter a valid phone number.")
+        return normalized
+
+    @field_validator("contact_type")
+    @classmethod
+    def validate_contact_type(cls, value):
+        if value is None:
+            raise ValueError("Contact type cannot be empty.")
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Contact type cannot be empty.")
+        return normalized
+
+    @model_validator(mode="after")
+    def require_an_update_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one emergency contact field must be supplied.")
+        return self
+
+
+class EmergencyContactVerificationUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    is_verified: StrictBool
+
+
+class EmergencyContactAdminResponse(BaseModel):
+    id: int
+    facility_id: int
+    contact_name: Optional[str] = None
+    contact_number: str
+    contact_type: str
+    source_name: Optional[str] = None
+    source_url: Optional[str] = None
+    is_verified: bool
+    verification_date: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    facility: Optional[EmergencyContactFacilityInfo] = None
+
+
+class EmergencyContactAdminListResponse(BaseModel):
+    contacts: list[EmergencyContactAdminResponse]
+    total: int
+    offset: int
+    limit: int
+
+
+class VerifiedEmergencyContactResponse(BaseModel):
+    id: int
+    contact_name: Optional[str] = None
+    contact_number: str
+    contact_type: str
+    is_verified: Literal[True]
+    facility: Optional[EmergencyContactFacilityInfo] = None
 
 
 class ExtractedMedicineDetails(BaseModel):

@@ -4,6 +4,8 @@ import {
   LayoutDashboard,
   FileText,
   MessageSquareWarning,
+  Building2,
+  PhoneCall,
   Home,
   LogOut,
   HeartPulse,
@@ -25,6 +27,16 @@ const AdminSidebar = () => {
       name: "ড্যাশবোর্ড",
       path: "/admin",
       icon: LayoutDashboard,
+    },
+    {
+      name: "প্রতিষ্ঠান ব্যবস্থাপনা",
+      path: "/admin/facilities",
+      icon: Building2,
+    },
+    {
+      name: "জরুরি যোগাযোগ",
+      path: "/admin/emergency-contacts",
+      icon: PhoneCall,
     },
     {
       name: "স্বাস্থ্য তথ্য ব্যবস্থাপনা",

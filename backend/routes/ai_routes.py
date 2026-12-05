@@ -12,7 +12,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, selectinload
 
+from assistant_facility_intent import (
+    detect_facility_intent,
+    split_question_segments,
+)
 from ai_service import generate_healthcare_response
+from facility_search_service import search_facilities as search_facility_records
 from voice_service import transcribe_audio, generate_speech
 
 from database import get_db
@@ -22,6 +27,7 @@ from schemas import (
     ConversationDeleteResponse,
     ConversationDetail,
     ConversationListResponse,
+    FacilitySearchResponse,
 )
 
 
@@ -29,6 +35,8 @@ router = APIRouter(
     prefix="/api/assistant",
     tags=["Healthcare Assistant"]
 )
+
+FACILITY_SECTION_MARKER = "\u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0\u09c7\u09b0 \u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09ad\u09bf\u09a4\u09cd\u09a4\u09bf\u0995 \u09a4\u09a5\u09cd\u09af:"
 
 
 # =====================================
@@ -47,6 +55,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     conversation_id: int
+    facilities: list[FacilitySearchResponse] = Field(default_factory=list)
 
 
 class TranscriptResponse(BaseModel):
@@ -58,6 +67,103 @@ class SpeechRequest(BaseModel):
         min_length=1,
         max_length=5000
     )
+
+
+def _format_facility_answer(
+    facilities: list[FacilitySearchResponse],
+    *,
+    needs_location: bool = False,
+    no_verified_service: bool = False,
+    needs_service_clarification: bool = False,
+) -> str:
+    """Create text from database records only; no facility facts go to Gemini."""
+    if needs_service_clarification:
+        return FACILITY_SECTION_MARKER + "\n" + "\u0995\u09cb\u09a8 \u09b8\u09c7\u09ac\u09be\u099f\u09bf \u0996\u09c1\u0981\u099c\u099b\u09c7\u09a8\u2014\u09a1\u09be\u0995\u09cd\u09a4\u09be\u09b0 \u09a6\u09c7\u0996\u09be\u09a8\u09cb, \u0993\u09b7\u09c1\u09a7, \u09aa\u09b0\u09c0\u0995\u09cd\u09b7\u09be, \u0985\u09cd\u09af\u09be\u09ae\u09cd\u09ac\u09c1\u09b2\u09c7\u09a8\u09cd\u09b8, \u09a8\u09be\u0995\u09bf \u099c\u09b0\u09c1\u09b0\u09bf \u09b8\u09c7\u09ac\u09be?"
+
+    if needs_location:
+        return FACILITY_SECTION_MARKER + "\n" + "\u0995\u09cb\u09a8 \u098f\u09b2\u09be\u0995\u09be \u09ac\u09be \u0989\u09aa\u099c\u09c7\u09b2\u09be\u09b0 \u09b9\u09be\u09b8\u09aa\u09be\u09a4\u09be\u09b2/\u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0 \u0996\u09c1\u0981\u099c\u099b\u09c7\u09a8? \u098f\u09b2\u09be\u0995\u09be\u09b0 \u09a8\u09be\u09ae \u09ac\u09b2\u09c1\u09a8\u0964"
+
+    if not facilities:
+        if no_verified_service:
+            return FACILITY_SECTION_MARKER + "\n" + "\u09a6\u09c1\u0983\u0996\u09bf\u09a4, \u098f\u0987 \u09b8\u09c7\u09ac\u09be \u09ac\u09be \u09ac\u09bf\u09ad\u09be\u0997\u09c7\u09b0 \u0995\u09cb\u09a8\u09cb \u09af\u09be\u099a\u09be\u0987\u0995\u09c3\u09a4 \u09a4\u09a5\u09cd\u09af \u09ac\u09b0\u09cd\u09a4\u09ae\u09be\u09a8 \u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09c7 \u09a8\u09c7\u0987\u0964"
+        return FACILITY_SECTION_MARKER + "\n" + "\u09a6\u09c1\u0983\u0996\u09bf\u09a4, \u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09c7 \u09ae\u09c7\u09b2\u09c7 \u098f\u09ae\u09a8 \u0995\u09cb\u09a8\u09cb \u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0 \u09aa\u09be\u0993\u09af\u09bc\u09be \u09af\u09be\u09af\u09bc\u09a8\u09bf\u0964"
+
+    lines = [FACILITY_SECTION_MARKER, "\u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09c7 " + str(len(facilities)) + "\u099f\u09bf \u09ae\u09bf\u09b2\u09c7 \u09af\u09be\u0993\u09af\u09bc\u09be \u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0 \u09aa\u09be\u0993\u09af\u09bc\u09be \u0997\u09c7\u099b\u09c7:"]
+    for index, facility in enumerate(facilities, start=1):
+        lines.append(f"{index}. {facility.name}")
+        address = facility.address or ", ".join(
+            value for value in (facility.area_name, facility.upazila, facility.district)
+            if value
+        )
+        if address:
+            lines.append("   " + "\u09a0\u09bf\u0995\u09be\u09a8\u09be/\u0985\u09ac\u09b8\u09cd\u09a5\u09be\u09a8" + ": " + address)
+        if facility.contact_number:
+            lines.append("   " + "\u09ab\u09cb\u09a8" + ": " + facility.contact_number)
+        if facility.email:
+            lines.append("   " + "\u0987\u09ae\u09c7\u0987\u09b2" + ": " + facility.email)
+        if facility.matched_services:
+            services = "; ".join(
+                f"{item.service_name} ({item.service_category})"
+                for item in facility.matched_services
+            )
+            lines.append("   " + "\u09ae\u09bf\u09b2\u09c7 \u09af\u09be\u0993\u09af\u09bc\u09be \u09b8\u09c7\u09ac\u09be/\u09ac\u09bf\u09ad\u09be\u0997" + ": " + services)
+    return "\n".join(lines)
+
+def _merge_facility_results(
+    groups: list[list[FacilitySearchResponse]],
+) -> list[FacilitySearchResponse]:
+    merged: dict[int, dict] = {}
+    for group in groups:
+        for facility in group:
+            data = facility.model_dump()
+            existing = merged.get(facility.id)
+            if existing is None:
+                merged[facility.id] = data
+                continue
+            services = {
+                (item["service_name"], item["service_category"]): item
+                for item in existing["matched_services"]
+            }
+            services.update({
+                (item["service_name"], item["service_category"]): item
+                for item in data["matched_services"]
+            })
+            existing["matched_services"] = list(services.values())
+    return [FacilitySearchResponse(**data) for data in merged.values()]
+
+
+def _history_without_facility_facts(
+    history: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """Keep DB result text in saved history, but never feed it to Gemini."""
+    filtered = []
+    for message in history:
+        content = message.get("content", "")
+        if message.get("role") == "assistant" and FACILITY_SECTION_MARKER in content:
+            content = content.split(FACILITY_SECTION_MARKER, 1)[0].rstrip()
+            if not content:
+                continue
+        filtered.append({**message, "content": content})
+    return filtered
+
+
+def _generate_general_answer(
+    question: str,
+    history: list[dict[str, str]],
+) -> str:
+    try:
+        if history:
+            return generate_healthcare_response(
+                question,
+                conversation_history=history,
+            )
+        return generate_healthcare_response(question)
+    except Exception as error:
+        print("CHAT ERROR: response generation failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to generate a response. Please try again later.",
+        ) from error
 
 
 # =====================================
@@ -96,24 +202,70 @@ def chat_with_assistant(
                 detail="Conversation not found.",
             )
 
-    try:
-        if conversation is not None and conversation.messages:
-            history = [
-                {"role": message.role, "content": message.content}
-                for message in conversation.messages[-10:]
-            ]
-            answer = generate_healthcare_response(
-                data.question,
-                conversation_history=history,
-            )
-        else:
-            answer = generate_healthcare_response(data.question)
-    except Exception as error:
-        print("CHAT ERROR: response generation failed")
+    history = []
+    if conversation is not None and conversation.messages:
+        history = _history_without_facility_facts([
+            {"role": message.role, "content": message.content}
+            for message in conversation.messages[-10:]
+        ])
 
+    facility_results: list[FacilitySearchResponse] = []
+    try:
+        facility_intents = []
+        general_questions = []
+        for segment in split_question_segments(data.question):
+            intent = detect_facility_intent(segment, db)
+            if intent.is_facility_request:
+                facility_intents.append(intent)
+            else:
+                general_questions.append(segment)
+
+        if facility_intents:
+            result_groups = []
+            for intent in facility_intents:
+                if intent.needs_location or intent.needs_service_clarification:
+                    continue
+                if intent.service_search_requested and not intent.service_was_recognized:
+                    continue
+                result_groups.append(
+                    search_facility_records(
+                        db,
+                        location=intent.location,
+                        service=intent.service,
+                    )
+                )
+            facility_results = _merge_facility_results(result_groups)
+            facility_answer = _format_facility_answer(
+                facility_results,
+                needs_location=any(item.needs_location for item in facility_intents),
+                no_verified_service=any(
+                    item.service_search_requested and not item.service_was_recognized
+                    for item in facility_intents
+                ),
+                needs_service_clarification=any(
+                    item.needs_service_clarification for item in facility_intents
+                ),
+            )
+
+            # For clearly separated mixed questions, Gemini receives only the
+            # general healthcare clauses; facility facts remain database-only.
+            if general_questions:
+                medical_answer = _generate_general_answer(
+                    "\n".join(general_questions), history
+                )
+                answer = f"{medical_answer}\n\n{facility_answer}"
+            else:
+                answer = facility_answer
+        else:
+            answer = _generate_general_answer(data.question, history)
+    except HTTPException:
+        raise
+    except Exception as error:
+        db.rollback()
+        print("CHAT ERROR: intent routing or response generation failed")
         raise HTTPException(
-            status_code=502,
-            detail="Unable to generate a response. Please try again later."
+            status_code=503,
+            detail="Unable to search facility information right now.",
         ) from error
 
     try:
@@ -160,6 +312,7 @@ def chat_with_assistant(
     return {
         "answer": answer,
         "conversation_id": saved_conversation_id,
+        "facilities": facility_results,
     }
 
 
