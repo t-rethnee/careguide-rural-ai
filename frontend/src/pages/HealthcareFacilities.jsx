@@ -243,10 +243,7 @@ function FacilityDetails({ facility, onClose }) {
 
 function HealthcareFacilities() {
   const [location, setLocation] = useState('')
-  const [service, setService] = useState('')
-  const [searchMode, setSearchMode] = useState('location')
   const [searchedTerm, setSearchedTerm] = useState('')
-  const [searchedMode, setSearchedMode] = useState('location')
   const [facilities, setFacilities] = useState([])
   const [searchStatus, setSearchStatus] = useState('idle')
   const [searchError, setSearchError] = useState(false)
@@ -273,7 +270,7 @@ function HealthcareFacilities() {
     return () => { active = false }
   }, [])
 
-  const searchFacilities = async (term, mode = searchMode) => {
+  const searchFacilities = async (term) => {
     const query = term.trim()
     if (!query) return
 
@@ -281,16 +278,15 @@ function HealthcareFacilities() {
     const controller = new AbortController()
     searchController.current = controller
     setSearchedTerm(query)
-    setSearchedMode(mode)
     setSearchStatus('loading')
     setSearchError(false)
 
     try {
       const { data } = await api.get('/api/facilities/search', {
-        params: mode === 'location' ? { location: query } : { service: query },
+        params: { location: query },
         signal: controller.signal,
       })
-      setFacilities(data)
+      setFacilities(Array.isArray(data) ? data : [])
       setSearchStatus('ready')
     } catch {
       if (controller.signal.aborted) return
@@ -302,29 +298,17 @@ function HealthcareFacilities() {
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    searchFacilities(searchMode === 'location' ? location : service, searchMode)
+    searchFacilities(location)
   }
 
   const handleClear = () => {
     searchController.current?.abort()
     setLocation('')
-    setService('')
     setSearchedTerm('')
-    setSearchedMode(searchMode)
     setFacilities([])
     setSearchError(false)
     setSearchStatus('idle')
     setSelectedFacility(null)
-  }
-
-  const handleModeChange = (mode) => {
-    searchController.current?.abort()
-    setSearchMode(mode)
-    setFacilities([])
-    setSearchedTerm('')
-    setSearchedMode(mode)
-    setSearchError(false)
-    setSearchStatus('idle')
   }
 
   return (
@@ -409,7 +393,7 @@ function HealthcareFacilities() {
             <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-center sm:p-7" role="alert">
               <p className="font-semibold text-red-900">তথ্য আনা যায়নি</p>
               <p className="mt-1 text-sm leading-6 text-red-800">ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</p>
-              <button type="button" onClick={() => searchFacilities(searchedLocation)} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-900 hover:bg-red-100 focus:outline-none focus:ring-4 focus:ring-red-100">
+              <button type="button" onClick={() => searchFacilities(searchedTerm)} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-900 hover:bg-red-100 focus:outline-none focus:ring-4 focus:ring-red-100">
                 <RefreshCw size={16} aria-hidden="true" /> আবার চেষ্টা করুন
               </button>
             </div>
@@ -428,7 +412,7 @@ function HealthcareFacilities() {
               <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900">পাওয়া স্বাস্থ্যকেন্দ্র</h2>
-                  <p className="mt-1 text-sm text-slate-600">“{searchedLocation}” এলাকায় {facilities.length}টি প্রতিষ্ঠান</p>
+                  <p className="mt-1 text-sm text-slate-600">“{searchedTerm}” এলাকায় {facilities.length}টি প্রতিষ্ঠান</p>
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

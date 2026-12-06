@@ -1,5 +1,8 @@
 
+from threading import Lock
+
 from sentence_transformers import SentenceTransformer
+from huggingface_hub.constants import HF_HUB_CACHE
 
 
 # =====================================
@@ -7,10 +10,13 @@ from sentence_transformers import SentenceTransformer
 # =====================================
 
 MODEL_NAME = "BAAI/bge-m3"
+MODEL_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
+MODEL_CACHE_DIR = HF_HUB_CACHE
 EMBEDDING_DIMENSION = 1024
 
 # Load model on CPU initially
 model = None
+_model_load_lock = Lock()
 
 
 # =====================================
@@ -21,14 +27,20 @@ def load_embedding_model():
     global model
 
     if model is None:
-        print("Loading BGE-M3 embedding model...")
+        with _model_load_lock:
+            if model is None:
+                print("Loading BGE-M3 embedding model from the local Hugging Face cache...")
 
-        model = SentenceTransformer(
-            MODEL_NAME,
-            device="cpu"
-        )
+                model = SentenceTransformer(
+                    MODEL_NAME,
+                    revision=MODEL_REVISION,
+                    cache_folder=MODEL_CACHE_DIR,
+                    local_files_only=True,
+                    model_kwargs={"use_safetensors": False},
+                    device="cpu",
+                )
 
-        print("BGE-M3 model loaded successfully!")
+                print("BGE-M3 model loaded successfully!")
 
     return model
 

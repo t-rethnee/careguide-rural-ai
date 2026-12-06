@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import Report from "./pages/Report";
 import HealthcareAssistant from "./pages/HealthcareAssistant";
 import PrescriptionExplanation from "./pages/PrescriptionExplanation";
 import HealthcareFacilities from "./pages/HealthcareFacilities";
@@ -17,6 +18,7 @@ import EmergencyContactManagement from "./pages/admin/EmergencyContactManagement
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
+import DashboardLayout from "./components/DashboardLayout";
 
 function App() {
   return (
@@ -31,7 +33,20 @@ function App() {
         path="/dashboard"
         element={
           <ProtectedRoute>
-            <Dashboard />
+            <DashboardLayout>
+              <Dashboard />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/reports"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout>
+              <Report />
+            </DashboardLayout>
           </ProtectedRoute>
         }
       />

@@ -24,6 +24,7 @@ def search_facilities(
                 HealthcareFacility.area_name.ilike(search_term),
                 HealthcareFacility.upazila.ilike(search_term),
                 HealthcareFacility.district.ilike(search_term),
+                HealthcareFacility.address.ilike(search_term),
                 HealthcareFacility.name.ilike(search_term),
                 HealthcareFacility.name_bangla.ilike(search_term),
             )
