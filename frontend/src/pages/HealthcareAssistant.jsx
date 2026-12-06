@@ -85,7 +85,8 @@ const SERVICE_LABELS_BN = {
 
 const getServiceLabel = (serviceName) => {
   const name = typeof serviceName === "string" ? serviceName.trim() : "";
-  return SERVICE_LABELS_BN[name.toLocaleLowerCase()] || name;
+  const banglaLabel = SERVICE_LABELS_BN[name.toLocaleLowerCase()];
+  return banglaLabel ? `${banglaLabel} (${name})` : name;
 };
 
 const cleanLocationPart = (value) => {
@@ -344,11 +345,16 @@ function HealthcareAssistant() {
     setError("");
     try {
       const { data } = await api.get(`/api/assistant/conversations/${id}`);
-      setMessages((data.messages || []).map((message) => ({
-        id: message.id,
-        text: message.content,
-        sender: message.role,
-      })));
+      setMessages((data.messages || []).map((message) => {
+        const content = message.role === "assistant"
+          ? message.content.replace(FACILITY_SECTION_MARKER, "").trim()
+          : message.content;
+        return {
+          id: message.id,
+          text: content,
+          sender: message.role,
+        };
+      }));
       setConversationId(data.id);
       if (!data.title?.trim()) {
         const firstQuestion = data.messages?.find((message) => message.role === "user")?.content;

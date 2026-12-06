@@ -3,12 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
-  BookOpenText,
   Building2,
   ChevronRight,
   FileText,
   HeartPulse,
-  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,7 +27,6 @@ const navigation = [
   { label: 'ড্যাশবোর্ড', to: '/dashboard', icon: LayoutDashboard },
   { label: 'AI স্বাস্থ্য সহকারী', to: '/assistant', icon: Stethoscope },
   { label: 'প্রেসক্রিপশন ব্যাখ্যা', to: '/prescription', icon: FileText },
-  { label: 'কথোপকথনের ইতিহাস', to: '/assistant', icon: History },
 ]
 
 const quickActions = [
@@ -45,21 +42,7 @@ const quickActions = [
     to: '/prescription',
     icon: FileText,
   },
-  {
-    title: 'কথোপকথনের ইতিহাস',
-    description: 'আগের আলোচনা খুলুন এবং সেখান থেকে চালিয়ে যান।',
-    to: '/assistant',
-    icon: BookOpenText,
-  },
 ]
-
-const formatDate = (value) => {
-  if (!value) return 'তারিখ পাওয়া যায়নি'
-  return new Date(value).toLocaleString('bn-BD', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
-}
 
 function Dashboard() {
   const { user, logout } = useAuth()
@@ -68,8 +51,6 @@ function Dashboard() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [overview, setOverview] = useState({ conversations: null, prescriptions: null, reports: null })
-  const [recentConversations, setRecentConversations] = useState([])
-  const [recentStatus, setRecentStatus] = useState('loading')
   const [facilities, setFacilities] = useState([])
   const [facilityLoadError, setFacilityLoadError] = useState(false)
   const [reportCategory, setReportCategory] = useState('facility_name_address')
@@ -156,7 +137,7 @@ function Dashboard() {
 
     const loadOverview = async () => {
       const [conversationResult, prescriptionResult, reportResult] = await Promise.allSettled([
-        api.get('/api/assistant/conversations', { params: { offset: 0, limit: 5 } }),
+        api.get('/api/assistant/conversations', { params: { offset: 0, limit: 1 } }),
         api.get('/api/prescriptions/history', { params: { offset: 0, limit: 1 } }),
         api.get('/api/reports/', { params: { offset: 0, limit: 1 } }),
       ])
@@ -169,12 +150,6 @@ function Dashboard() {
         reports: reportResult.status === 'fulfilled' ? reportResult.value.data.total : null,
       })
 
-      if (conversationResult.status === 'fulfilled') {
-        setRecentConversations(conversationResult.value.data.conversations || [])
-        setRecentStatus('ready')
-      } else {
-        setRecentStatus('error')
-      }
     }
 
     loadOverview()
@@ -319,7 +294,7 @@ function Dashboard() {
                   <p className="mt-1 text-sm text-slate-500">প্রয়োজনীয় সেবায় সরাসরি যান</p>
                 </div>
               </div>
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2">
                 {quickActions.map(({ title, description, to, icon: Icon }) => (
                   <Link key={title} to={to} className="group flex min-h-36 items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-teal-100">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700"><Icon size={20} /></span>
@@ -332,43 +307,7 @@ function Dashboard() {
               </div>
             </section>
 
-            <section className="mt-8 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-              <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                  <div>
-                    <h2 className="font-bold text-slate-900">সাম্প্রতিক কথোপকথন</h2>
-                    <p className="mt-0.5 text-xs text-slate-500">আপনার সাম্প্রতিক স্বাস্থ্য আলোচনা</p>
-                  </div>
-                  <Link to="/assistant" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900">সব দেখুন <ArrowRight size={15} /></Link>
-                </div>
-                {recentStatus === 'loading' ? (
-                  <div className="space-y-3 p-5" aria-label="কথোপকথন লোড হচ্ছে"><div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" /></div>
-                ) : recentStatus === 'error' ? (
-                  <p className="px-5 py-8 text-center text-sm text-slate-500">সাম্প্রতিক কথোপকথন এখন আনা যাচ্ছে না।</p>
-                ) : recentConversations.length === 0 ? (
-                  <div className="px-5 py-8 text-center">
-                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500"><MessageCircle size={19} /></div>
-                    <p className="mt-3 text-sm font-medium text-slate-700">এখনও কোনো কথোপকথন নেই</p>
-                    <Link to="/assistant" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900">প্রথম প্রশ্নটি করুন <ArrowRight size={15} /></Link>
-                  </div>
-                ) : (
-                  <ul className="divide-y divide-slate-100">
-                    {recentConversations.map((conversation) => (
-                      <li key={conversation.id}>
-                        <div className="flex items-center gap-3 px-5 py-3.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><MessageCircle size={17} /></span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-slate-800">{conversation.title || 'স্বাস্থ্যবিষয়ক কথোপকথন'}</span>
-                            <span className="mt-0.5 block text-xs text-slate-500">হালনাগাদ: {formatDate(conversation.updated_at)}</span>
-                          </span>
-                          <ChevronRight size={17} className="shrink-0 text-slate-400" />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-
+            <section className="mt-8">
               <aside className="rounded-xl border border-teal-100 bg-teal-50/70 p-5">
                 <div className="flex items-center gap-2 text-teal-800"><ShieldCheck size={19} /><h2 className="text-sm font-bold">স্বাস্থ্যতথ্য ব্যবহারে মনে রাখুন</h2></div>
                 <p className="mt-3 text-sm leading-6 text-slate-700">
