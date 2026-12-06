@@ -7,11 +7,9 @@ import AdminHeader from "../../components/admin/AdminHeader";
 
 const blankForm = {
   facility_id: "",
-  contact_name: "",
   contact_number: "",
   contact_type: "",
   source_name: "",
-  source_url: "",
 };
 
 const facilityName = (facility) => facility?.name_bangla || facility?.name || "প্রতিষ্ঠানের তথ্য নেই";
@@ -94,11 +92,9 @@ const EmergencyContactManagement = () => {
     setSelectedContact(contact);
     setForm({
       facility_id: String(contact.facility_id),
-      contact_name: contact.contact_name || "",
       contact_number: contact.contact_number,
       contact_type: contact.contact_type,
       source_name: contact.source_name || "",
-      source_url: contact.source_url || "",
     });
     setError("");
     setMessage("");
@@ -122,11 +118,9 @@ const EmergencyContactManagement = () => {
     setSaving(true);
     const payload = {
       facility_id: Number(form.facility_id),
-      contact_name: form.contact_name.trim() || null,
       contact_number: form.contact_number.trim(),
       contact_type: form.contact_type.trim(),
       source_name: form.source_name.trim() || null,
-      source_url: form.source_url.trim() || null,
     };
     try {
       const response = selectedContact
@@ -142,11 +136,9 @@ const EmergencyContactManagement = () => {
       setSelectedContact(savedContact);
       setForm({
         facility_id: String(savedContact.facility_id),
-        contact_name: savedContact.contact_name || "",
         contact_number: savedContact.contact_number,
         contact_type: savedContact.contact_type,
         source_name: savedContact.source_name || "",
-        source_url: savedContact.source_url || "",
       });
       setMessage(selectedContact?.is_verified
         ? "তথ্য বদলেছে। নম্বরটি আবার যাচাই না করা পর্যন্ত এটি ব্যবহারকারীদের দেখানো হবে না।"
@@ -217,7 +209,7 @@ const EmergencyContactManagement = () => {
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold text-slate-900">{contact.contact_name || contact.contact_type}</p>
+                            <p className="font-semibold text-slate-900">{contact.contact_type}</p>
                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${contact.is_verified ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                               {contact.is_verified ? "যাচাইকৃত" : "যাচাই হয়নি"}
                             </span>
@@ -260,12 +252,13 @@ const EmergencyContactManagement = () => {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="contact-name" className="mb-1.5 block text-sm font-medium text-slate-700">যোগাযোগের নাম (ঐচ্ছিক)</label>
-                  <input id="contact-name" value={form.contact_name} onChange={(event) => setForm((current) => ({ ...current, contact_name: event.target.value }))} maxLength={150} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
-                </div>
-                <div>
                   <label htmlFor="contact-type" className="mb-1.5 block text-sm font-medium text-slate-700">যোগাযোগের ধরন</label>
-                  <input id="contact-type" required value={form.contact_type} onChange={(event) => setForm((current) => ({ ...current, contact_type: event.target.value }))} maxLength={100} placeholder="যেমন: জরুরি বিভাগ বা অ্যাম্বুলেন্স" className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+                  <select id="contact-type" required value={form.contact_type} onChange={(event) => setForm((current) => ({ ...current, contact_type: event.target.value }))} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
+                    <option value="">ধরন নির্বাচন করুন</option>
+                    <option value="জরুরি হটলাইন">জরুরি হটলাইন</option>
+                    <option value="হাসপাতাল ফোন">হাসপাতাল ফোন</option>
+                    <option value="অ্যাম্বুলেন্স">অ্যাম্বুলেন্স</option>
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="contact-number" className="mb-1.5 block text-sm font-medium text-slate-700">ফোন নম্বর</label>
@@ -273,8 +266,7 @@ const EmergencyContactManagement = () => {
                 </div>
                 <div>
                   <label htmlFor="source-name" className="mb-1.5 block text-sm font-medium text-slate-700">তথ্যের উৎস (ঐচ্ছিক)</label>
-                  <input id="source-name" value={form.source_name} onChange={(event) => setForm((current) => ({ ...current, source_name: event.target.value }))} maxLength={255} placeholder="যে সূত্র থেকে নম্বরটি যাচাই করেছেন" className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
-                  <input aria-label="তথ্যের উৎসের লিংক (ঐচ্ছিক)" value={form.source_url} onChange={(event) => setForm((current) => ({ ...current, source_url: event.target.value }))} maxLength={2000} placeholder="উৎসের লিংক (ঐচ্ছিক)" className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+                  <input id="source-name" value={form.source_name} onChange={(event) => setForm((current) => ({ ...current, source_name: event.target.value }))} maxLength={255} placeholder="যে সূত্র থেকে নম্বরটি পাওয়া গেছে" className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
                 </div>
                 <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
                   <button type="button" onClick={cancelEdit} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><X size={16} />বাতিল</button>

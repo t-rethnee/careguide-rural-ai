@@ -30,7 +30,6 @@ def serialize_emergency_contact(
     return {
         "id": contact.id,
         "facility_id": contact.facility_id,
-        "contact_name": contact.contact_name,
         "contact_number": contact.contact_number,
         "contact_type": contact.contact_type,
         "is_verified": contact.is_verified,

@@ -1,7 +1,7 @@
 """Admin-only facility contact management APIs."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -27,19 +27,24 @@ def list_facilities_for_admin(
 ):
     query = db.query(HealthcareFacility)
     if search and search.strip():
-        term = f"%{search.strip()}%"
-        query = query.filter(
-            or_(
-                HealthcareFacility.name.ilike(term),
-                HealthcareFacility.name_bangla.ilike(term),
-                HealthcareFacility.address.ilike(term),
-                HealthcareFacility.area_name.ilike(term),
-                HealthcareFacility.upazila.ilike(term),
-                HealthcareFacility.district.ilike(term),
-                HealthcareFacility.contact_number.ilike(term),
-                HealthcareFacility.email.ilike(term),
+        words = [word for word in search.strip().split() if word]
+        word_filters = []
+        for word in words:
+            term = f"%{word}%"
+            word_filters.append(
+                or_(
+                    HealthcareFacility.name.ilike(term),
+                    HealthcareFacility.name_bangla.ilike(term),
+                    HealthcareFacility.address.ilike(term),
+                    HealthcareFacility.area_name.ilike(term),
+                    HealthcareFacility.upazila.ilike(term),
+                    HealthcareFacility.district.ilike(term),
+                    HealthcareFacility.contact_number.ilike(term),
+                    HealthcareFacility.email.ilike(term),
+                )
             )
-        )
+        if word_filters:
+            query = query.filter(and_(*word_filters))
 
     try:
         total = query.count()
