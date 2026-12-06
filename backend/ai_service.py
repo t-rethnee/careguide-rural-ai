@@ -121,7 +121,9 @@ def get_insufficient_information_response() -> str:
 def generate_healthcare_response(
     question: str,
     conversation_history: list[dict[str, str]] | None = None,
-) -> str:
+    *,
+    include_sources: bool = False,
+) -> str | dict:
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Healthcare question cannot be empty.")
@@ -141,7 +143,8 @@ def generate_healthcare_response(
 
         print("Insufficient verified information found.")
 
-        return get_insufficient_information_response()
+        fallback = get_insufficient_information_response()
+        return {"answer": fallback, "sources": []} if include_sources else fallback
 
     print(
         f"Retrieved {len(retrieved_documents)} relevant document chunks."
@@ -264,6 +267,22 @@ will be added by the application.
         source_references = build_source_references(
             retrieved_documents
         )
+
+        if include_sources:
+            unique_sources = {}
+            for document in retrieved_documents:
+                title = document.get("source_title")
+                if not title:
+                    continue
+                key = (title, document.get("source_url"))
+                unique_sources.setdefault(key, set())
+                if document.get("page_number") is not None:
+                    unique_sources[key].add(document["page_number"])
+            sources = [
+                {"name": title, "url": url, "pages": sorted(pages)}
+                for (title, url), pages in unique_sources.items()
+            ]
+            return {"answer": answer.strip(), "sources": sources}
 
         final_answer = answer.strip() + source_references
 

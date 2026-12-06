@@ -82,6 +82,11 @@ class ChatResponse(BaseModel):
     facilities: list[FacilitySearchResponse] = Field(default_factory=list)
 
 
+class FAQResponse(BaseModel):
+    answer: str
+    sources: list[dict] = Field(default_factory=list)
+
+
 class TranscriptResponse(BaseModel):
     transcript: str
 
@@ -191,6 +196,23 @@ def _generate_general_answer(
 # =====================================
 # Text Chat Endpoint
 # =====================================
+
+@router.post("/faq", response_model=FAQResponse)
+def answer_faq_question(
+    data: ChatRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Answer a suggested FAQ using the same approved-source RAG pipeline."""
+    del current_user  # Authentication is required; FAQ turns are not saved as chat history.
+    try:
+        result = generate_healthcare_response(data.question, include_sources=True)
+        return FAQResponse(**result)
+    except Exception as error:
+        print("FAQ ERROR: response generation failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to retrieve a verified answer right now.",
+        ) from error
 
 @router.post("/chat", response_model=ChatResponse)
 def chat_with_assistant(

@@ -258,6 +258,63 @@ class ConversationHistoryAPITests(unittest.TestCase):
         self.assertIn(chat.status_code, (401, 403))
         self.assertIn(listing.status_code, (401, 403))
 
+    def test_faq_uses_shared_rag_service_and_returns_only_provided_sources(self):
+        result = {
+            "answer": "RAG verified answer",
+            "sources": [{"name": "Approved guide", "url": None, "pages": [3]}],
+        }
+        with patch.object(ai_routes, "generate_healthcare_response", return_value=result) as generate:
+            response = self.client.post(
+                "/api/assistant/faq",
+                json={"question": "ডায়রিয়া হলে কী করণীয়?"},
+                headers=self.headers(self.user_token),
+            )
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(result, response.json())
+        generate.assert_called_once_with("ডায়রিয়া হলে কী করণীয়?", include_sources=True)
+        self.assertEqual(0, self.db.query(Conversation).count())
+
+    def test_different_faq_questions_are_sent_to_rag_separately(self):
+        questions = ["ডেঙ্গুর সাধারণ লক্ষণ কী?", "শিশুর নিউমোনিয়ার লক্ষণ কী কী?"]
+        answers = [{"answer": "Answer one", "sources": []}, {"answer": "Answer two", "sources": []}]
+        with patch.object(ai_routes, "generate_healthcare_response", side_effect=answers) as generate:
+            responses = [
+                self.client.post(
+                    "/api/assistant/faq",
+                    json={"question": question},
+                    headers=self.headers(self.user_token),
+                )
+                for question in questions
+            ]
+
+        self.assertEqual([200, 200], [response.status_code for response in responses])
+        self.assertEqual(["Answer one", "Answer two"], [response.json()["answer"] for response in responses])
+        self.assertEqual(
+            [((question,), {"include_sources": True}) for question in questions],
+            generate.call_args_list,
+        )
+
+    def test_faq_returns_safe_fallback_without_fabricated_sources(self):
+        fallback = {"answer": ai_service.get_insufficient_information_response(), "sources": []}
+        with patch.object(ai_routes, "generate_healthcare_response", return_value=fallback):
+            response = self.client.post(
+                "/api/assistant/faq",
+                json={"question": "Unsupported health question"},
+                headers=self.headers(self.user_token),
+            )
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(fallback, response.json())
+
+    def test_faq_requires_authentication(self):
+        response = self.client.post(
+            "/api/assistant/faq",
+            json={"question": "What are common symptoms?"},
+        )
+
+        self.assertIn(response.status_code, (401, 403))
+
     def test_gemini_failure_does_not_create_conversation_or_messages(self):
         with patch.object(
             ai_routes,
@@ -350,6 +407,36 @@ class ConversationHistoryAPITests(unittest.TestCase):
         self.assertIn("Assistant: Earlier grounded answer", prompt)
         self.assertIn("What about children?", prompt)
         self.assertIn("Verified Guide", answer)
+
+    def test_faq_rag_result_returns_source_metadata_separately(self):
+        gemini_response = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"candidates": [{"content": {"parts": [{"text": "Grounded answer"}]}}]},
+        )
+        retrieved = [{
+            "source_title": "Approved guide",
+            "source_url": "https://example.test/approved",
+            "page_number": 2,
+            "content": "Verified information.",
+        }]
+        with patch.object(ai_service, "search_relevant_documents", return_value=retrieved), patch.object(
+            ai_service, "has_sufficient_information", return_value=True
+        ), patch.object(ai_service, "print_search_results"), patch.object(
+            ai_service.requests, "post", return_value=gemini_response
+        ):
+            result = ai_service.generate_healthcare_response("A FAQ question", include_sources=True)
+
+        self.assertEqual("Grounded answer", result["answer"])
+        self.assertEqual([{"name": "Approved guide", "url": "https://example.test/approved", "pages": [2]}], result["sources"])
+
+    def test_faq_rag_result_returns_fallback_without_sources_when_unavailable(self):
+        with patch.object(ai_service, "search_relevant_documents", return_value=[]), patch.object(
+            ai_service, "has_sufficient_information", return_value=False
+        ):
+            result = ai_service.generate_healthcare_response("No relevant information", include_sources=True)
+
+        self.assertEqual(ai_service.get_insufficient_information_response(), result["answer"])
+        self.assertEqual([], result["sources"])
 
 
 if __name__ == "__main__":
