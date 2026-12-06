@@ -189,13 +189,11 @@ class EmergencyContactCreate(BaseModel):
     model_config = {"extra": "forbid"}
 
     facility_id: int = Field(gt=0)
-    contact_name: Optional[str] = Field(default=None, max_length=150)
     contact_number: str = Field(min_length=3, max_length=30)
     contact_type: str = Field(min_length=1, max_length=100)
     source_name: Optional[str] = Field(default=None, max_length=255)
-    source_url: Optional[str] = Field(default=None, max_length=2000)
 
-    @field_validator("contact_name", "source_name", "source_url", mode="before")
+    @field_validator("source_name", mode="before")
     @classmethod
     def normalize_optional_text(cls, value):
         if value is None:
@@ -225,13 +223,11 @@ class EmergencyContactUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
     facility_id: Optional[int] = Field(default=None, gt=0)
-    contact_name: Optional[str] = Field(default=None, max_length=150)
     contact_number: Optional[str] = Field(default=None, min_length=3, max_length=30)
     contact_type: Optional[str] = Field(default=None, min_length=1, max_length=100)
     source_name: Optional[str] = Field(default=None, max_length=255)
-    source_url: Optional[str] = Field(default=None, max_length=2000)
 
-    @field_validator("contact_name", "source_name", "source_url", mode="before")
+    @field_validator("source_name", mode="before")
     @classmethod
     def normalize_optional_text(cls, value):
         if value is None:
@@ -276,11 +272,9 @@ class EmergencyContactVerificationUpdate(BaseModel):
 class EmergencyContactAdminResponse(BaseModel):
     id: int
     facility_id: int
-    contact_name: Optional[str] = None
     contact_number: str
     contact_type: str
     source_name: Optional[str] = None
-    source_url: Optional[str] = None
     is_verified: bool
     verification_date: Optional[datetime] = None
     created_at: Optional[datetime] = None
@@ -296,7 +290,6 @@ class EmergencyContactAdminListResponse(BaseModel):
 
 class VerifiedEmergencyContactResponse(BaseModel):
     id: int
-    contact_name: Optional[str] = None
     contact_number: str
     contact_type: str
     is_verified: Literal[True]

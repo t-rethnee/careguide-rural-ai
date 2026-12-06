@@ -32,7 +32,6 @@ def _serialize_admin_contact(
     return {
         **serialize_emergency_contact(contact, facility),
         "source_name": contact.source_name,
-        "source_url": contact.source_url,
         "verification_date": contact.verification_date,
         "created_at": contact.created_at,
     }
@@ -69,7 +68,6 @@ def list_emergency_contacts_for_admin(
         term = f"%{search.strip()}%"
         query = query.filter(
             or_(
-                EmergencyContact.contact_name.ilike(term),
                 EmergencyContact.contact_number.ilike(term),
                 EmergencyContact.contact_type.ilike(term),
                 EmergencyContact.source_name.ilike(term),
