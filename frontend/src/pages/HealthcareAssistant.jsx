@@ -310,7 +310,7 @@ function HealthcareAssistant() {
           id: assistantMessageId,
           text: response.data.answer,
           displayText: Array.isArray(response.data.facilities) && response.data.facilities.length > 0
-            ? response.data.answer.split(FACILITY_SECTION_MARKER)[0].trim()
+            ? (response.data.answer.split(FACILITY_SECTION_MARKER)[0].trim() || response.data.answer)
             : response.data.answer,
           facilities: getUniqueFacilities(response.data.facilities),
           sender: "assistant",
@@ -780,9 +780,9 @@ function HealthcareAssistant() {
                 <div key={message.id} className={"flex items-start gap-3 " + (message.sender === "user" ? "justify-end" : "justify-start")}>
                   {message.sender === "assistant" && <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-teal-800"><Bot size={19} /></div>}
                   <div className={"min-w-0 " + (message.facilities?.length ? "max-w-[96%] sm:max-w-[92%]" : "max-w-[88%] sm:max-w-[82%]") + " " + (message.sender === "user" ? "order-first" : "")}>
-                    {(message.displayText ?? message.text) && (
+                    {(message.displayText || message.text) && (
                       <div className={"rounded-2xl px-4 py-3.5 text-[15px] leading-7 whitespace-pre-wrap " + (message.sender === "user" ? "rounded-tr-md bg-teal-700 text-white" : "rounded-tl-md bg-slate-100 text-slate-800")}>
-                        {message.displayText ?? message.text}
+                        {message.displayText || message.text}
                       </div>
                     )}
                     {message.facilities?.length > 0 && (
