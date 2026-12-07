@@ -4,6 +4,71 @@ import { Link, useNavigate } from 'react-router-dom'
 import { HeartPulse } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
+const formatValidationErrors = (detail) => {
+  const messages = new Set()
+
+  const inspect = (item, fieldHint = null) => {
+    if (Array.isArray(item)) {
+      item.forEach((entry) => inspect(entry, fieldHint))
+      return
+    }
+
+    if (typeof item === 'string') {
+      const message = item.toLowerCase()
+      if (fieldHint === 'email' && /(valid|invalid|email)/.test(message)) {
+        messages.add('Enter a valid email address.')
+      } else if (fieldHint === 'email' && /(required|missing)/.test(message)) {
+        messages.add('Email address is required.')
+      } else if (fieldHint === 'password' && /(required|missing)/.test(message)) {
+        messages.add('Password is required.')
+      } else if (/email/.test(message) && /(valid|invalid)/.test(message)) {
+        messages.add('Enter a valid email address.')
+      } else if (/email/.test(message) && /(required|missing)/.test(message)) {
+        messages.add('Email address is required.')
+      } else if (/password/.test(message) && /(required|missing)/.test(message)) {
+        messages.add('Password is required.')
+      }
+      return
+    }
+
+    if (!item || typeof item !== 'object') return
+
+    const location = Array.isArray(item.loc) ? item.loc : []
+    const field = item.field || location[location.length - 1] || fieldHint
+    const message = item.msg ?? item.message ?? item.detail ?? item.error
+    if (message !== undefined) {
+      inspect(message, field)
+      return
+    }
+
+    Object.entries(item).forEach(([key, value]) => inspect(value, key))
+  }
+
+  inspect(detail)
+  return messages.size
+    ? [...messages].join(' ')
+    : 'Please check your email address and password.'
+}
+
+const getLoginErrorMessage = (error) => {
+  const status = error.response?.status
+
+  if (!error.response) {
+    return 'Unable to connect. Check your internet connection and try again.'
+  }
+  if (status === 401) {
+    return 'Email or password is incorrect.'
+  }
+  if (status === 422 || status === 400) {
+    return formatValidationErrors(error.response.data?.detail)
+  }
+  if (status >= 500) {
+    return 'Login is temporarily unavailable. Please try again later.'
+  }
+
+  return 'Unable to log in. Please check your details and try again.'
+}
+
 function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -17,16 +82,24 @@ function Login() {
     e.preventDefault()
 
     setError('')
+
+    if (!email.trim() || !password) {
+      setError('Enter your email address and password.')
+      return
+    }
+
     setLoading(true)
 
     try {
-      await login(email, password)
-      navigate('/dashboard', { replace: true })
+      const user = await login(email.trim(), password)
+
+      if (user.role === 'admin') {
+        navigate('/admin', { replace: true })
+      } else {
+        navigate('/dashboard', { replace: true })
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-        'লগইন করা সম্ভব হয়নি। আবার চেষ্টা করুন।'
-      )
+      setError(getLoginErrorMessage(err))
     } finally {
       setLoading(false)
     }
