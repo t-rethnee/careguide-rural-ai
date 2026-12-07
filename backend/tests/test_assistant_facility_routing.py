@@ -143,10 +143,13 @@ class AssistantFacilityRoutingTests(unittest.TestCase):
         self.client.close()
         self.db.close()
 
-    def post_chat(self, question):
+    def post_chat(self, question, conversation_id=None):
+        payload = {"question": question}
+        if conversation_id is not None:
+            payload["conversation_id"] = conversation_id
         return self.client.post(
             "/api/assistant/chat",
-            json={"question": question},
+            json=payload,
             headers={"Authorization": f"Bearer {self.token}"},
         )
 
@@ -337,6 +340,64 @@ class AssistantFacilityRoutingTests(unittest.TestCase):
         generate.assert_called_once_with("What are dengue symptoms")
         self.assertIn("RAG symptom response.", response.json()["answer"])
         self.assertEqual([self.enam_id], [item["id"] for item in response.json()["facilities"]])
+
+    def test_multi_turn_facility_query_with_location_followup(self):
+        """Test that a facility query needing location works with a location follow-up."""
+        # First turn: ask about Enam Medical Hospital departments (needs location)
+        with patch.object(ai_routes, "generate_healthcare_response") as generate:
+            first_response = self.post_chat(
+                "এনাম মেডিকেল হাসপাতালে কী কী বিভাগ আছে?"
+            )
+
+        self.assertEqual(200, first_response.status_code)
+        first_body = first_response.json()
+        self.assertEqual([], first_body["facilities"])
+        self.assertIn("কোন এলাকা বা উপজেলার হাসপাতাল/স্বাস্থ্যকেন্দ্র খুঁজছেন", first_body["answer"])
+        self.assertIn("এলাকার নাম বলুন", first_body["answer"])
+        conversation_id = first_body["conversation_id"]
+        generate.assert_not_called()
+
+        # Second turn: provide location "savar"
+        with patch.object(ai_routes, "generate_healthcare_response") as generate:
+            second_response = self.post_chat(
+                "savar",
+                conversation_id=conversation_id,
+            )
+
+        self.assertEqual(200, second_response.status_code)
+        second_body = second_response.json()
+        self.assertEqual([self.enam_id], [item["id"] for item in second_body["facilities"]])
+        self.assertIn("Enam Medical Hospital", second_body["answer"])
+        self.assertIn("Cardiology", second_body["answer"])
+        self.assertIn("Emergency", second_body["answer"])
+        self.assertIn("Pharmacy", second_body["answer"])
+        generate.assert_not_called()
+
+    def test_multi_turn_facility_query_with_location_followup_bangla(self):
+        """Test that a facility query needing location works with a Bangla location follow-up."""
+        # First turn: ask about Enam Medical Hospital departments (needs location)
+        with patch.object(ai_routes, "generate_healthcare_response") as generate:
+            first_response = self.post_chat(
+                "এনাম মেডিকেল হাসপাতালে কী কী বিভাগ আছে?"
+            )
+
+        self.assertEqual(200, first_response.status_code)
+        conversation_id = first_response.json()["conversation_id"]
+        generate.assert_not_called()
+
+        # Second turn: provide location in Bangla "সাভার"
+        with patch.object(ai_routes, "generate_healthcare_response") as generate:
+            second_response = self.post_chat(
+                "সাভার",
+                conversation_id=conversation_id,
+            )
+
+        self.assertEqual(200, second_response.status_code)
+        second_body = second_response.json()
+        self.assertEqual([self.enam_id], [item["id"] for item in second_body["facilities"]])
+        self.assertIn("Enam Medical Hospital", second_body["answer"])
+        self.assertIn("Cardiology", second_body["answer"])
+        generate.assert_not_called()
 
 
 if __name__ == "__main__":

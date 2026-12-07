@@ -11,6 +11,7 @@ def search_facilities(
     db: Session,
     location: str | None = None,
     service: str | None = None,
+    service_terms: tuple[str, ...] | list[str] | None = None,
 ) -> list[FacilitySearchResponse]:
     """Search searchable facilities and attach applicable service records."""
     query = db.query(HealthcareFacility).filter(
@@ -30,27 +31,35 @@ def search_facilities(
             )
         )
 
+    cleaned_terms = [
+        term.strip()
+        for term in (service_terms or (() if not (service and service.strip()) else (service,)))
+        if term and term.strip()
+    ]
     matching_services = []
-    if service and service.strip():
-        search_term = f"%{service.strip()}%"
+    if cleaned_terms:
+        service_filters = [
+            or_(
+                FacilityService.service_name.ilike(f"%{term}%"),
+                FacilityService.service_category.ilike(f"%{term}%"),
+            )
+            for term in cleaned_terms
+        ]
         matching_services = (
             db.query(FacilityService)
-            .filter(
-                or_(
-                    FacilityService.service_name.ilike(search_term),
-                    FacilityService.service_category.ilike(search_term),
-                )
-            )
+            .filter(or_(*service_filters))
             .order_by(FacilityService.service_name)
             .all()
         )
         matching_facility_ids = {item.facility_id for item in matching_services}
+        if not matching_facility_ids:
+            return []
         query = query.filter(HealthcareFacility.id.in_(matching_facility_ids))
 
     facilities = query.distinct().order_by(HealthcareFacility.name).all()
     facility_ids = [facility.id for facility in facilities]
 
-    if not service and facility_ids:
+    if not cleaned_terms and facility_ids:
         matching_services = (
             db.query(FacilityService)
             .filter(FacilityService.facility_id.in_(facility_ids))

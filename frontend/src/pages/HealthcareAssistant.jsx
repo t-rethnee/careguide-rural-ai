@@ -81,6 +81,16 @@ const SERVICE_LABELS_BN = {
   ophthalmology: "\u099a\u09cb\u0996\u09c7\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
   "gynecology & obstetrics": "\u09a8\u09be\u09b0\u09c0 \u0993 \u09aa\u09cd\u09b0\u09b8\u09c2\u09a4\u09bf \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
   oncology: "\u0995\u09cd\u09af\u09be\u09a8\u09cd\u09b8\u09be\u09b0\u09c7\u09b0 \u099a\u09bf\u0995\u09bf\u09ce\u09b8\u09be",
+  "diabetes & endocrinology": "ডায়াবেটিস ও হরমোন বিভাগ",
+  endocrinology: "হরমোন ও ডায়াবেটিস বিভাগ",
+  pediatrics: "শিশু বিভাগ",
+  orthopedics: "হাড় ও অর্থোপেডিক বিভাগ",
+  dermatology: "চর্মরোগ বিভাগ",
+  gastroenterology: "পরিপাকতন্ত্র ও লিভার বিভাগ",
+  pulmonology: "বক্ষব্যাধি ও শ্বাসতন্ত্র বিভাগ",
+  neurology: "স্নায়ুরোগ বিভাগ",
+  dental: "দন্ত বিভাগ",
+  "general medicine": "সাধারণ চিকিৎসা",
 };
 
 const getServiceLabel = (serviceName) => {
@@ -310,8 +320,8 @@ function HealthcareAssistant() {
           id: assistantMessageId,
           text: response.data.answer,
           displayText: Array.isArray(response.data.facilities) && response.data.facilities.length > 0
-            ? (response.data.answer.split(FACILITY_SECTION_MARKER)[0].trim() || response.data.answer)
-            : response.data.answer,
+            ? (response.data.answer.split(FACILITY_SECTION_MARKER)[0].trim() || response.data.answer.replace(FACILITY_SECTION_MARKER, "").trim())
+            : response.data.answer.replace(FACILITY_SECTION_MARKER, "").trim(),
           facilities: getUniqueFacilities(response.data.facilities),
           sender: "assistant",
         },
@@ -786,7 +796,7 @@ function HealthcareAssistant() {
                       </div>
                     )}
                     {message.facilities?.length > 0 && (
-                      <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
+                      <div className={`mt-2 grid min-w-0 gap-3 ${message.facilities.length > 1 ? "sm:grid-cols-2" : ""}`}>
                         {message.facilities.map((facility) => (
                           <FacilityResultCard key={facility.id ?? facility.name} facility={facility} />
                         ))}
