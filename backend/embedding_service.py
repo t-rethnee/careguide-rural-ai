@@ -75,7 +75,11 @@ def generate_embedding(text: str) -> list[float]:
 # Generate Multiple Text Embeddings
 # =====================================
 
-def generate_embeddings(texts: list[str]) -> list[list[float]]:
+def generate_embeddings(
+    texts: list[str],
+    *,
+    show_progress_bar: bool = True,
+) -> list[list[float]]:
 
     if not texts:
         return []
@@ -90,7 +94,7 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
         batch_size=4,
         normalize_embeddings=True,
         convert_to_numpy=True,
-        show_progress_bar=True
+        show_progress_bar=show_progress_bar
     )
 
     if embeddings.shape[1] != EMBEDDING_DIMENSION:

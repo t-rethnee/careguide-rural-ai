@@ -170,6 +170,7 @@ function HealthcareAssistant() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const sendInFlightRef = useRef(false);
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState(null);
   const [conversations, setConversations] = useState([]);
@@ -284,7 +285,8 @@ function HealthcareAssistant() {
   const sendQuestion = async (userQuestion) => {
     const trimmedQuestion = userQuestion.trim();
 
-    if (!trimmedQuestion || loading || openingConversation) return;
+    if (!trimmedQuestion || loading || openingConversation || sendInFlightRef.current) return;
+    sendInFlightRef.current = true;
 
     setError("");
     setQuestion("");
@@ -331,6 +333,7 @@ function HealthcareAssistant() {
       setMessages((prev) => prev.filter((message) => message.id !== userMessageId));
       handleApiError(err);
     } finally {
+      sendInFlightRef.current = false;
       setLoading(false);
     }
   };

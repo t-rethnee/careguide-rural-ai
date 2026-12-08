@@ -1,5 +1,6 @@
 
 import difflib
+import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -46,6 +47,7 @@ router = APIRouter(
     prefix="/api/assistant",
     tags=["Healthcare Assistant"]
 )
+logger = logging.getLogger(__name__)
 
 FACILITY_SECTION_MARKER = "\u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af\u0995\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0\u09c7\u09b0 \u09a1\u09be\u099f\u09be\u09ac\u09c7\u09b8\u09ad\u09bf\u09a4\u09cd\u09a4\u09bf\u0995 \u09a4\u09a5\u09cd\u09af:"
 
@@ -615,7 +617,7 @@ def _generate_general_answer(
             )
         return generate_healthcare_response(question)
     except Exception as error:
-        print("CHAT ERROR: response generation failed")
+        logger.exception("CHAT ERROR: response generation failed")
         raise HTTPException(
             status_code=502,
             detail="Unable to generate a response. Please try again later.",
@@ -719,6 +721,23 @@ def chat_with_assistant(
             segments = split_question_segments(effective_question)
         for segment in segments:
             intent = detect_facility_intent(segment, db)
+            symptom_guidance_request = (
+                intent.matched_department is not None
+                or intent.needs_symptom_clarification
+            )
+            explicit_facility_search = _has_any(
+                segment,
+                FACILITY_CUES + NAVIGATION_CUES,
+            )
+            if symptom_guidance_request and not explicit_facility_search:
+                # Send symptom questions to the verified RAG path instead of
+                # treating them as facility searches or asking for clarification.
+                general_questions.append(segment)
+                if intent.is_emergency:
+                    # Preserve the existing emergency facility guidance as well.
+                    facility_intents.append(intent)
+                continue
+
             if intent.is_facility_request:
                 facility_intents.append(intent)
             else:
@@ -874,7 +893,7 @@ def chat_with_assistant(
             else:
                 answer = facility_answer
         else:
-            answer = _generate_general_answer(data.question, history)
+            answer = _generate_general_answer(effective_question, history)
     except HTTPException:
         raise
     except Exception as error:

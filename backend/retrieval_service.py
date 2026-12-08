@@ -1,7 +1,7 @@
 
 from database import SessionLocal
 from models import HealthcareDocument, HealthcareKnowledgeSource
-from embedding_service import generate_embedding
+from embedding_service import generate_embedding, generate_embeddings
 
 
 # =====================================
@@ -96,70 +96,86 @@ def _expand_bengali_query(question: str) -> str:
 # Search Approved Healthcare Documents
 # =====================================
 
+def _search_embedding(db, query_embedding: list[float], top_k: int) -> list[dict]:
+    distance = HealthcareDocument.embedding.cosine_distance(
+        query_embedding
+    ).label("distance")
+    results = (
+        db.query(HealthcareDocument, distance)
+        .join(
+            HealthcareKnowledgeSource,
+            HealthcareDocument.source_id == HealthcareKnowledgeSource.id,
+        )
+        .filter(
+            HealthcareDocument.embedding.is_not(None),
+            HealthcareKnowledgeSource.status == "approved",
+        )
+        .order_by(distance.asc())
+        .limit(top_k)
+        .all()
+    )
+
+    retrieved_documents = []
+    for document, cosine_distance in results:
+        similarity_score = 1 - float(cosine_distance)
+        if similarity_score < MIN_SIMILARITY_SCORE:
+            continue
+        retrieved_documents.append({
+            "source_id": document.source_id,
+            "content": document.content,
+            "source_title": document.source_title,
+            "source_url": document.source_url,
+            "page_number": document.page_number,
+            "chunk_index": document.chunk_index,
+            "similarity_score": similarity_score,
+        })
+    return retrieved_documents
+
+
 def search_relevant_documents(
     question: str,
-    top_k: int = DEFAULT_TOP_K
+    top_k: int = DEFAULT_TOP_K,
 ) -> list[dict]:
-
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Question cannot be empty.")
-
     if top_k < 1:
         raise ValueError("top_k must be at least 1.")
 
-    # Step 1: Generate question embedding using expanded query
     expanded_query = _expand_bengali_query(question.strip())
     query_embedding = generate_embedding(expanded_query)
-
-    # Step 2: Connect to Neon database
     db = SessionLocal()
-
     try:
+        return _search_embedding(db, query_embedding, top_k)
+    finally:
+        db.close()
 
-        # Step 3: Calculate cosine distance
-        distance = HealthcareDocument.embedding.cosine_distance(
-            query_embedding
-        ).label("distance")
 
-        # Step 4: Retrieve chunks only from approved sources
-        results = (
-            db.query(HealthcareDocument, distance)
-            .join(
-                HealthcareKnowledgeSource,
-                HealthcareDocument.source_id
-                == HealthcareKnowledgeSource.id
-            )
-            .filter(
-                HealthcareDocument.embedding.is_not(None),
-                HealthcareKnowledgeSource.status == "approved"
-            )
-            .order_by(distance.asc())
-            .limit(top_k)
-            .all()
-        )
+def search_relevant_documents_batch(
+    questions: list[str],
+    top_k: int = DEFAULT_TOP_K,
+) -> list[list[dict]]:
+    """Batch query embedding and reuse one DB session for normalized query variants."""
+    if not questions:
+        return []
+    if any(not isinstance(question, str) or not question.strip() for question in questions):
+        raise ValueError("Questions cannot be empty.")
+    if top_k < 1:
+        raise ValueError("top_k must be at least 1.")
 
-        # Step 5: Filter using similarity threshold
-        retrieved_documents = []
-
-        for document, cosine_distance in results:
-
-            similarity_score = 1 - float(cosine_distance)
-
-            if similarity_score < MIN_SIMILARITY_SCORE:
-                continue
-
-            retrieved_documents.append({
-                "source_id": document.source_id,
-                "content": document.content,
-                "source_title": document.source_title,
-                "source_url": document.source_url,
-                "page_number": document.page_number,
-                "chunk_index": document.chunk_index,
-                "similarity_score": similarity_score
-            })
-
-        return retrieved_documents
-
+    expanded_queries = [
+        _expand_bengali_query(question.strip())
+        for question in questions
+    ]
+    query_embeddings = generate_embeddings(
+        expanded_queries,
+        show_progress_bar=False,
+    )
+    db = SessionLocal()
+    try:
+        return [
+            _search_embedding(db, query_embedding, top_k)
+            for query_embedding in query_embeddings
+        ]
     finally:
         db.close()
 
